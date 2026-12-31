@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { dateTime, gpa } from '@/lib/format';
-import type { CampusRules, SharedProps } from '@/types';
+import type { CampusRules, GradeStep, SharedProps } from '@/types';
 
 interface PolicyVersion {
     id: number;
@@ -81,7 +81,16 @@ export default function PolicyEdit() {
 
 PolicyEdit.layout = AppLayout;
 
-const serverFields = ['credit_tiers', 'min_attendance', 'meetings', 'max_leave_semesters', 'base_version', 'reason'];
+const serverFields = [
+    'grade_scale',
+    'passing_points',
+    'credit_tiers',
+    'min_attendance',
+    'meetings',
+    'max_leave_semesters',
+    'base_version',
+    'reason',
+];
 
 function CampusRulesForm({ policy, feeTerm, canManage }: Pick<Props, 'policy' | 'feeTerm' | 'canManage'>) {
     const [reviewing, setReviewing] = useState(false);
@@ -200,14 +209,21 @@ function CampusRulesForm({ policy, feeTerm, canManage }: Pick<Props, 'policy' | 
                             onChange={(event) => change({ max_leave_semesters: Number(event.target.value) })}
                         />
                         <Switch
-                            label={`${feeTerm} lunas sebelum mengisi KRS`}
+                            label={`${feeTerm} lunas sebelum mengajukan KRS`}
                             checked={rules.fee_required_for_plan}
                             disabled={!canManage}
                             onChange={(fee_required_for_plan) => change({ fee_required_for_plan })}
                         />
+                        <Switch
+                            label="Boleh mengulang mata kuliah yang sudah lulus"
+                            checked={rules.retake_passed}
+                            disabled={!canManage}
+                            onChange={(retake_passed) => change({ retake_passed })}
+                        />
                     </div>
                 </Card>
             </div>
+            <GradeScale rules={rules} canManage={canManage} errors={errors} onChange={change} />
             {changed && (
                 <div className="massal">
                     <span>Ada perubahan yang belum disimpan</span>
@@ -261,6 +277,90 @@ function CampusRulesForm({ policy, feeTerm, canManage }: Pick<Props, 'policy' | 
                 </Dialog>
             )}
         </>
+    );
+}
+
+interface GradeScaleProps {
+    rules: CampusRules;
+    canManage: boolean;
+    errors: Record<string, string | undefined>;
+    onChange: (next: Partial<CampusRules>) => void;
+}
+
+const nationalLetters = ['A', 'B', 'C', 'D', 'E'];
+
+function GradeScale({ rules, canManage, errors, onChange }: GradeScaleProps) {
+    const steps = rules.grade_scale;
+    const change = (index: number, min_score: number) =>
+        onChange({ grade_scale: steps.map((step, i) => (i === index ? { ...step, min_score } : step)) });
+    /** Celah pertama yang belum punya nilai antara, misalnya antara C dan D. */
+    const gap = steps.findIndex(
+        ({ letter }, index) => letter !== 'D' && letter.length === 1 && steps[index + 1]?.letter.length === 1,
+    );
+    const addStep = () => {
+        const [above, below] = [steps[gap], steps[gap + 1]];
+        const middle: GradeStep = {
+            letter: above.letter + below.letter,
+            points: (above.points + below.points) / 2,
+            min_score: Math.round((above.min_score + below.min_score) / 2),
+        };
+        onChange({ grade_scale: [...steps.slice(0, gap + 1), middle, ...steps.slice(gap + 1)] });
+    };
+
+    return (
+        <Card
+            title="Skala nilai"
+            note="Bobot A, B, C, D, dan E ditetapkan nasional. Nilai antara dan batas angkanya diatur kampus. Nilai yang sudah dikunci tidak ikut berubah."
+        >
+            <div className="tumpukan">
+                <div className="skala">
+                    {steps.map((step, index) => (
+                        <div key={step.letter}>
+                            <div className="baris">
+                                <b>{step.letter}</b>
+                                <span className="redup">Bobot {gpa(step.points)}</span>
+                                {canManage && !nationalLetters.includes(step.letter) && (
+                                    <IconButton
+                                        icon="hapus"
+                                        label={`Hapus nilai ${step.letter}`}
+                                        disabled={step.points === rules.passing_points}
+                                        onClick={() => onChange({ grade_scale: steps.filter((_, i) => i !== index) })}
+                                    />
+                                )}
+                            </div>
+                            <Input
+                                label="Mulai dari angka"
+                                aria-label={`${step.letter} mulai dari angka`}
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={step.min_score}
+                                disabled={!canManage || index === steps.length - 1}
+                                onChange={(event) => change(index, Number(event.target.value))}
+                            />
+                        </div>
+                    ))}
+                </div>
+                <FieldError message={errors.grade_scale} />
+                <div className="baris antara skala-k">
+                    <Select
+                        label="Nilai terendah untuk lulus mata kuliah"
+                        value={rules.passing_points}
+                        disabled={!canManage}
+                        error={errors.passing_points}
+                        options={steps
+                            .filter((step) => step.points > 0)
+                            .map((step): [string, string] => [String(step.points), step.letter])}
+                        onChange={(event) => onChange({ passing_points: Number(event.target.value) })}
+                    />
+                    {canManage && gap >= 0 && (
+                        <Button icon="plus" small onClick={addStep}>
+                            Tambah nilai antara {steps[gap].letter} dan {steps[gap + 1].letter}
+                        </Button>
+                    )}
+                </div>
+            </div>
+        </Card>
     );
 }
 

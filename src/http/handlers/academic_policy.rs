@@ -50,6 +50,8 @@ pub async fn store(user: Authenticated<User>, form: Valid<NewPolicy>) -> laravel
         match field {
             "min_attendance" => invalid!(min_attendance => message),
             "meetings" => invalid!(meetings => message),
+            "grade_scale" => invalid!(grade_scale => message),
+            "passing_points" => invalid!(passing_points => message),
             "max_leave_semesters" => invalid!(max_leave_semesters => message),
             _ => invalid!(credit_tiers => message),
         }

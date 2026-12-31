@@ -1,6 +1,6 @@
 use laravel::model::{BelongsTo, model};
 use laravel::prelude::*;
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil::Date};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
@@ -18,6 +18,16 @@ pub enum Timezone {
     Wit,
 }
 
+impl Timezone {
+    fn iana(self) -> &'static str {
+        match self {
+            Timezone::Wib => "Asia/Jakarta",
+            Timezone::Wita => "Asia/Makassar",
+            Timezone::Wit => "Asia/Jayapura",
+        }
+    }
+}
+
 #[model]
 pub struct Institution {
     pub id: i64,
@@ -33,6 +43,13 @@ pub struct Institution {
 impl Institution {
     pub async fn current() -> laravel::Result<Institution> {
         Institution::query().order_by(Institution::id).first_or_fail().await
+    }
+
+    /// Tanggal hari ini menurut zona waktu kampus. Batas KRS dan nilai mengikuti tanggal ini.
+    pub async fn today() -> laravel::Result<Date> {
+        let timezone = Institution::current().await?.timezone;
+
+        Ok(laravel::now().in_tz(timezone.iana())?.date())
     }
 }
 

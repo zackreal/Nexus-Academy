@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use laravel::db;
 use laravel::inertia::{self, Page, props};
@@ -13,8 +13,8 @@ use crate::academics::timetable::{CLOSES_AT, MINUTES_PER_CREDIT, OPENS_AT, Slot,
 use crate::access::{self, Permission};
 use crate::audit::Entry;
 use crate::models::{
-    AcademicPeriod, ClassLecturer, ClassMeeting, ClassSection, ClassStatus, Course, Curriculum, CurriculumCourse,
-    Delivery, Lecturer, PeriodStatus, Room, StudyProgram, User,
+    AcademicPeriod, ClassEnrollment, ClassLecturer, ClassMeeting, ClassSection, ClassStatus, Course, Curriculum,
+    CurriculumCourse, Delivery, Lecturer, PeriodStatus, Room, StudyProgram, User,
 };
 
 #[laravel::query]
@@ -253,6 +253,7 @@ pub async fn update(
         let before = summary(&class);
 
         ensure_possible(period.id, Some(class.id), &class.course, &form.plan).await?;
+        ensure_fits_participants(&class, &form.plan).await?;
         update!(class {
             capacity: form.plan.capacity
         })
@@ -378,6 +379,52 @@ async fn ensure_possible(
 
     if !conflicts.is_empty() {
         invalid!("plan.meetings" => conflicts.join(" "));
+    }
+
+    Ok(())
+}
+
+/// Kelas yang sudah punya peserta tidak boleh menjadi terlalu kecil atau bentrok dengan kelas lain di KRS mereka.
+async fn ensure_fits_participants(class: &ClassSection, plan: &ClassPlan) -> laravel::Result<()> {
+    let students: Vec<i64> = ClassEnrollment::query()
+        .filter(ClassEnrollment::class_section_id.eq(class.id))
+        .pluck(ClassEnrollment::student_id)
+        .await?;
+
+    if students.len() > plan.capacity as usize {
+        invalid!("plan.capacity" => format!("Sudah ada {} mahasiswa di kelas ini.", students.len()));
+    }
+
+    let slots: Vec<Slot> = plan.meetings.iter().map(|meeting| meeting.slot()).collect();
+    let taken = ClassEnrollment::query()
+        .filter(ClassEnrollment::student_id.is_in(students) & ClassEnrollment::class_section_id.ne(class.id))
+        .get()
+        .await?;
+    let clashing: Vec<i64> = ClassSection::query()
+        .filter(
+            ClassSection::academic_period_id.eq(class.academic_period_id)
+                & ClassSection::id.is_in(taken.iter().map(|row| row.class_section_id).collect::<Vec<_>>()),
+        )
+        .with(ClassSection::meetings)
+        .get()
+        .await?
+        .iter()
+        .filter(|other| {
+            other
+                .meetings
+                .iter()
+                .any(|meeting| slots.iter().any(|slot| slot.overlaps(&meeting.slot())))
+        })
+        .map(|other| other.id)
+        .collect();
+    let affected: HashSet<i64> = taken
+        .iter()
+        .filter(|row| clashing.contains(&row.class_section_id))
+        .map(|row| row.student_id)
+        .collect();
+
+    if !affected.is_empty() {
+        invalid!("plan.meetings" => format!("Jadwal ini bentrok dengan kelas lain di KRS {} mahasiswa.", affected.len()));
     }
 
     Ok(())

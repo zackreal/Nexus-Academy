@@ -8,7 +8,7 @@ use serde_json::json;
 use super::class_sections::{authorize, open_period, reload, title};
 use crate::access::{self, Permission};
 use crate::audit::Entry;
-use crate::models::{ClassSection, ClassStatus, User};
+use crate::models::{ClassEnrollment, ClassSection, ClassStatus, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -76,6 +76,13 @@ pub async fn destroy(user: Authenticated<User>, class_section: ClassSection) -> 
 
         if class.status == ClassStatus::Draf {
             invalid!(class => "Kelas ini memang masih draf.");
+        }
+        if ClassEnrollment::query()
+            .filter(ClassEnrollment::class_section_id.eq(class.id))
+            .exists()
+            .await?
+        {
+            invalid!(class => "Kelas ini sudah dipilih mahasiswa di KRS, jadi tidak bisa ditarik.");
         }
 
         update!(class {

@@ -12,6 +12,9 @@ pub const BACHELOR_CREDITS: u32 = 144;
 pub const BACHELOR_MIN_GPA: u32 = 200;
 pub const BACHELOR_MAX_SEMESTERS: u32 = 16;
 
+/// Bobot nilai pokok dalam perseratus. Kampus boleh menambah nilai antara, misalnya AB.
+pub const GRADE_POINTS: [(&str, u32); 5] = [("A", 400), ("B", 300), ("C", 200), ("D", 100), ("E", 0)];
+
 pub fn credit_ceiling(semester: u32) -> u32 {
     if semester <= 2 {
         FIRST_YEAR_CREDITS
@@ -37,6 +40,7 @@ pub fn rules() -> Vec<NationalRule> {
         rule("Semester 1 dan 2", format!("Maksimal {FIRST_YEAR_CREDITS} SKS")),
         rule("Mulai semester 3", format!("Maksimal {REGULAR_CREDITS} SKS")),
         rule("Semester antara", format!("Maksimal {SHORT_TERM_CREDITS} SKS")),
+        rule("Bobot nilai pokok", "A 4, B 3, C 2, D 1, E 0".into()),
         rule("Beban 1 SKS", format!("{HOURS_PER_CREDIT} jam per semester")),
         rule(
             "Lulus program sarjana",

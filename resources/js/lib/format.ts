@@ -1,4 +1,14 @@
-import type { AcademicPeriod, ClassSection, CourseKind, Slot, StudentStatus, StudyProgram, Timezone } from '@/types';
+import type {
+    AcademicPeriod,
+    ClassSection,
+    CourseKind,
+    PlanStatus,
+    SheetStatus,
+    Slot,
+    StudentStatus,
+    StudyProgram,
+    Timezone,
+} from '@/types';
 
 const zones: Record<Timezone, string> = { WIB: 'Asia/Jakarta', WITA: 'Asia/Makassar', WIT: 'Asia/Jayapura' };
 
@@ -73,3 +83,33 @@ export const classCode = (section: ClassSection) => `${section.course.code}-${se
 
 export const lecturerNames = (section: ClassSection) =>
     section.lecturers.map(({ lecturer }) => lecturer.name).join('; ') || 'Belum ada dosen';
+
+export const meetingTimes = (section: ClassSection) =>
+    section.meetings.map(slotTime).join('; ') || 'Bimbingan, tanpa jadwal mingguan';
+
+export const planStatuses: Record<PlanStatus | 'belum', [string, Tone]> = {
+    belum: ['Belum mengisi', 'bahaya'],
+    draf: ['Draf', 'netral'],
+    diajukan: ['Menunggu PA', 'info'],
+    dikembalikan: ['Dikembalikan', 'awas'],
+    disetujui: ['Disetujui', 'sukses'],
+};
+
+export const sheetStatuses: Record<SheetStatus, [string, Tone]> = {
+    terbuka: ['Diisi dosen', 'netral'],
+    dikirim: ['Diperiksa prodi', 'info'],
+    terkunci: ['Terkunci', 'sukses'],
+};
+
+/** Nilai angka disimpan dalam perseratus: 8750 tampil sebagai 87,5. */
+export const score = (hundredths: number) =>
+    (hundredths / 100).toLocaleString('id-ID', { maximumFractionDigits: 2, useGrouping: false });
+
+/** Membaca ketikan seperti "87,5". `null` untuk kosong, `undefined` bila bukan nilai 0 sampai 100. */
+export function parseScore(text: string): number | null | undefined {
+    const value = text.trim().replace(',', '.');
+    if (value === '') return null;
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(value) || Number(value) > 100) return undefined;
+
+    return Math.round(Number(value) * 100);
+}

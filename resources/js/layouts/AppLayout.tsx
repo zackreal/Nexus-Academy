@@ -4,8 +4,9 @@ import { MobileMenu } from '@/components/Dialog';
 import { Icon, type IconName } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { Avatar, IconButton } from '@/components/ui';
+import { classCode } from '@/lib/format';
 import { setDark, useDark } from '@/lib/theme';
-import type { Permission, Persona, SharedProps } from '@/types';
+import type { ClassSection, Permission, Persona, SharedProps } from '@/types';
 
 interface MenuItem {
     href: string;
@@ -26,6 +27,9 @@ const menu: { group: string; items: MenuItem[] }[] = [
     {
         group: 'Akademik',
         items: [
+            { href: '/krs', text: 'KRS', icon: 'setuju', persona: 'mahasiswa' },
+            { href: '/hasil-studi', text: 'Hasil studi', icon: 'laporan', persona: 'mahasiswa' },
+            { href: '/bimbingan', text: 'Mahasiswa bimbingan', icon: 'dosen', persona: 'dosen' },
             { href: '/mahasiswa', text: 'Mahasiswa', icon: 'mhs', permission: 'mahasiswa.lihat' },
             {
                 href: '/kurikulum',
@@ -47,6 +51,11 @@ const menu: { group: string; items: MenuItem[] }[] = [
             { href: '/jadwal', text: 'Jadwal mingguan', icon: 'jadwal', permission: 'kelas.lihat' },
             { href: '/ruang', text: 'Ruang', icon: 'ruang', permission: 'kelas.lihat' },
             { href: '/jadwal-mengajar', text: 'Jadwal mengajar', icon: 'jadwal', persona: 'dosen' },
+            { href: '/nilai', text: 'Nilai kelas', icon: 'ubah', persona: 'dosen' },
+            { href: '/pemantauan-krs', text: 'Pemantauan KRS', icon: 'setuju', permission: 'krs.pantau' },
+            { href: '/pembayaran', text: 'Pembayaran', icon: 'cek', permission: 'biaya.kelola' },
+            { href: '/pemeriksaan-nilai', text: 'Pemeriksaan nilai', icon: 'laporan', permission: 'nilai.kunci' },
+            { href: '/koreksi-nilai', text: 'Koreksi nilai', icon: 'balik', permission: 'nilai.koreksi' },
         ],
     },
     {
@@ -63,10 +72,15 @@ const menu: { group: string; items: MenuItem[] }[] = [
 const items = menu.flatMap(({ items }) => items);
 const matches = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
+/** Lembar nilai dibuka dari dua daftar. Pemeriksa yang bukan dosen datang dari daftar pemeriksaan. */
+const activePath = (path: string, auth: SharedProps['auth']) =>
+    matches(path, '/nilai') && !auth?.personas.includes('dosen') ? '/pemeriksaan-nilai' : path;
+
 interface PageProps extends SharedProps {
     student?: { name: string };
     account?: { name: string };
     curriculum?: { name: string };
+    section?: ClassSection;
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -76,8 +90,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
     const dark = useDark();
-    const current = items.find(({ href }) => matches(path, href));
-    const detail = props.student?.name ?? props.account?.name ?? props.curriculum?.name;
+    const active = activePath(path, props.auth);
+    const current = items.find(({ href }) => matches(active, href));
+    const detail =
+        props.student?.name ??
+        props.account?.name ??
+        props.curriculum?.name ??
+        (props.section && classCode(props.section));
 
     useEffect(() => setCollapsed(localStorage.getItem('nexus.ciut') === '1'), []);
     useEffect(() => setMenuOpen(false), [path]);
@@ -96,7 +115,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 Lewati ke isi
             </a>
             <div className={collapsed ? 'app ciut' : 'app'}>
-                <Sidebar path={path} auth={props.auth} collapsed={collapsed}>
+                <Sidebar path={active} auth={props.auth} collapsed={collapsed}>
                     <div className="samping-k">
                         <IconButton
                             icon={collapsed ? 'kanan' : 'kiri'}
@@ -126,7 +145,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                             )}
                             {detail && current ? (
                                 <>
-                                    {current.permission && props.auth.permissions.includes(current.permission) ? (
+                                    {allows(props.auth, current) ? (
                                         <Link href={current.href}>{current.text}</Link>
                                     ) : (
                                         <span>{current.text}</span>
@@ -163,7 +182,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
             {menuOpen && (
                 <MobileMenu onClose={() => setMenuOpen(false)}>
-                    <Sidebar path={path} auth={props.auth} />
+                    <Sidebar path={active} auth={props.auth} />
                 </MobileMenu>
             )}
             <Toast />

@@ -19,7 +19,10 @@ pub struct Filters {
         "ruang",
         "matakuliah",
         "kurikulum",
-        "kelas"
+        "kelas",
+        "krs",
+        "biaya",
+        "nilai"
     ]))]
     jenis: Option<String>,
 }

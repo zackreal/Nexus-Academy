@@ -48,6 +48,9 @@ export default function AuditIndex() {
                                 ['matakuliah', 'Mata kuliah'],
                                 ['kurikulum', 'Kurikulum'],
                                 ['kelas', 'Kelas dan jadwal'],
+                                ['krs', 'KRS'],
+                                ['biaya', 'Pembayaran'],
+                                ['nilai', 'Nilai'],
                             ]}
                         />
                     )}
@@ -114,6 +117,16 @@ const actions: Record<string, string> = {
     'kelas.hapus': 'Draf kelas dihapus',
     'kelas.terbitkan': 'Kelas diterbitkan',
     'kelas.tarik': 'Kelas ditarik menjadi draf',
+    'krs.setujui': 'KRS disetujui',
+    'krs.kembalikan': 'KRS dikembalikan',
+    'biaya.catat': 'Pembayaran dicatat',
+    'biaya.hapus': 'Catatan pembayaran dihapus',
+    'nilai.kirim': 'Nilai dikirim ke prodi',
+    'nilai.kembalikan': 'Nilai dikembalikan ke dosen',
+    'nilai.kunci': 'Nilai dikunci',
+    'nilai.ajukan_koreksi': 'Koreksi nilai diajukan',
+    'nilai.setujui_koreksi': 'Koreksi nilai disetujui',
+    'nilai.tolak_koreksi': 'Koreksi nilai ditolak',
 };
 
 function Event({ entry }: { entry: Entry }) {

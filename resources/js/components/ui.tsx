@@ -325,3 +325,31 @@ export function Person({ name, sub }: { name: string; sub?: string }) {
         </span>
     );
 }
+
+export function Meter({
+    value,
+    max,
+    label,
+    tone,
+}: {
+    value: number;
+    max: number;
+    label: string;
+    tone?: 'awas' | 'bahaya' | 'sukses';
+}) {
+    const share = max > 0 ? Math.min(1, value / max) : 0;
+
+    return (
+        <div
+            className={tone ? `meter m-${tone}` : 'meter'}
+            role="meter"
+            aria-label={label}
+            aria-valuemin={0}
+            aria-valuemax={max}
+            aria-valuenow={Math.min(value, max)}
+            aria-valuetext={`${value} dari ${max}`}
+        >
+            <i style={{ transform: `scaleX(${share})` }} />
+        </div>
+    );
+}

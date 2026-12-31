@@ -69,6 +69,12 @@ pub struct Lecturer {
     pub updated_at: Timestamp,
 }
 
+impl Lecturer {
+    pub async fn of_user(user_id: u64) -> laravel::Result<Option<Lecturer>> {
+        Lecturer::first_where(Lecturer::user_id.eq(user_id)).await
+    }
+}
+
 #[model]
 pub struct AcademicAdvisor {
     pub id: i64,
@@ -78,4 +84,17 @@ pub struct AcademicAdvisor {
     pub ends_on: Option<Date>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub lecturer: BelongsTo<Lecturer>,
+}
+
+impl AcademicAdvisor {
+    pub async fn current(student_id: i64) -> laravel::Result<Option<AcademicAdvisor>> {
+        AcademicAdvisor::query()
+            .filter(AcademicAdvisor::student_id.eq(student_id) & AcademicAdvisor::ends_on.is_null())
+            .with(AcademicAdvisor::lecturer)
+            .first()
+            .await
+    }
 }

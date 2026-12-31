@@ -26,12 +26,20 @@ pub enum Permission {
     ManageClasses,
     #[serde(rename = "ruang.kelola")]
     ManageRooms,
+    #[serde(rename = "krs.pantau")]
+    ViewPlans,
+    #[serde(rename = "biaya.kelola")]
+    ManageFees,
+    #[serde(rename = "nilai.kunci")]
+    LockGrades,
+    #[serde(rename = "nilai.koreksi")]
+    DecideCorrections,
     #[serde(rename = "audit.lihat")]
     ViewAudit,
 }
 
 impl Permission {
-    pub const ALL: [Permission; 13] = [
+    pub const ALL: [Permission; 17] = [
         Permission::ViewUsers,
         Permission::ManageUsers,
         Permission::ManageInstitution,
@@ -44,6 +52,10 @@ impl Permission {
         Permission::ViewClasses,
         Permission::ManageClasses,
         Permission::ManageRooms,
+        Permission::ViewPlans,
+        Permission::ManageFees,
+        Permission::LockGrades,
+        Permission::DecideCorrections,
         Permission::ViewAudit,
     ];
 
@@ -61,6 +73,10 @@ impl Permission {
             Permission::ViewClasses => "kelas.lihat",
             Permission::ManageClasses => "kelas.kelola",
             Permission::ManageRooms => "ruang.kelola",
+            Permission::ViewPlans => "krs.pantau",
+            Permission::ManageFees => "biaya.kelola",
+            Permission::LockGrades => "nilai.kunci",
+            Permission::DecideCorrections => "nilai.koreksi",
             Permission::ViewAudit => "audit.lihat",
         }
     }

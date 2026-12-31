@@ -132,16 +132,16 @@ pub async fn seed(program: &StudyProgram, lecturers: &[Lecturer]) -> laravel::Re
         study_plan_starts_on: date(2026, 8, 24),
         study_plan_ends_on: date(2026, 9, 4),
         classes_start_on: date(2026, 9, 7),
-        classes_end_on: date(2027, 1, 8),
-        grading_starts_on: date(2026, 12, 28),
-        grading_ends_on: date(2027, 1, 22),
+        classes_end_on: date(2026, 12, 23),
+        grading_starts_on: date(2026, 12, 21),
+        grading_ends_on: date(2027, 1, 29),
     })
     .await?;
     let even = create!(AcademicPeriod {
         start_year: 2026,
         term: Term::Genap,
         status: PeriodStatus::Persiapan,
-        study_plan_starts_on: date(2027, 1, 25),
+        study_plan_starts_on: date(2026, 12, 28),
         study_plan_ends_on: date(2027, 2, 12),
         classes_start_on: date(2027, 2, 8),
         classes_end_on: date(2027, 6, 18),
@@ -237,7 +237,7 @@ async fn odd_classes(
             let free = Timetable::load(period.id, None).await?.free_slots(
                 &[lecturer.id],
                 course.credits * MINUTES_PER_CREDIT,
-                40,
+                45,
                 &rooms,
                 taken,
                 5,
@@ -248,7 +248,7 @@ async fn odd_classes(
             slot = Some(chosen);
         }
 
-        class(period, program, course, "A", 40, lecturer, slot, ClassStatus::Terbit).await?;
+        class(period, program, course, "A", 45, lecturer, slot, ClassStatus::Terbit).await?;
     }
 
     Ok(())

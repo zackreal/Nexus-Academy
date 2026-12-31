@@ -1,8 +1,9 @@
 #![allow(dead_code)]
 
 use app::models::{
-    AcademicPeriod, Course, CourseKind, Curriculum, CurriculumCourse, CurriculumStatus, Delivery, Employment, Faculty,
-    Institution, Lecturer, PeriodStatus, Role, RoleAssignment, StudyProgram, Term, User,
+    AcademicAdvisor, AcademicPeriod, ClassMeeting, ClassSection, ClassStatus, Course, CourseKind, Curriculum,
+    CurriculumCourse, CurriculumStatus, Delivery, Employment, Faculty, FeeClearance, FeeKind, FinalGrade, Institution,
+    Lecturer, PeriodStatus, Role, RoleAssignment, Student, StudentStatus, StudyProgram, Term, User,
 };
 use laravel::auth::TwoFactorCredentials;
 use laravel::model::create;
@@ -121,4 +122,90 @@ pub async fn period(start_year: i32, term: Term, status: PeriodStatus) -> larave
         grading_ends_on: date(year + 1, 1, 10),
     })
     .await
+}
+
+pub async fn student(program: &StudyProgram, nim: &str, entry_year: i32) -> laravel::Result<(User, Student)> {
+    let user = account("mahasiswa").await?;
+    let student = create!(Student {
+        user_id: user.id,
+        study_program_id: program.id,
+        nim,
+        name: format!("Mahasiswa {nim}"),
+        entry_year,
+        status: StudentStatus::Aktif
+    })
+    .await?;
+
+    Ok((user, student))
+}
+
+pub async fn advise(lecturer: &Lecturer, student: &Student) -> laravel::Result<AcademicAdvisor> {
+    create!(AcademicAdvisor {
+        lecturer_id: lecturer.id,
+        student_id: student.id,
+        starts_on: date(2024, 9, 1)
+    })
+    .await
+}
+
+/// Kelas terbit tanpa ruang, cukup untuk menguji KRS dan nilai.
+pub async fn class(
+    period: &AcademicPeriod,
+    course: &Course,
+    section: &str,
+    capacity: i32,
+    slot: (i32, i32),
+) -> laravel::Result<ClassSection> {
+    let class = create!(ClassSection {
+        academic_period_id: period.id,
+        study_program_id: course.study_program_id.expect("mata kuliah prodi"),
+        course_id: course.id,
+        section,
+        capacity,
+        status: ClassStatus::Terbit
+    })
+    .await?;
+    let (day, starts_at) = slot;
+
+    create!(ClassMeeting {
+        class_section_id: class.id,
+        academic_period_id: period.id,
+        day,
+        starts_at,
+        ends_at: starts_at + 150
+    })
+    .await?;
+
+    Ok(class)
+}
+
+pub async fn pass(student: &Student, course: &Course, period: &AcademicPeriod, points: i32) -> laravel::Result<()> {
+    create!(FinalGrade {
+        student_id: student.id,
+        course_id: course.id,
+        academic_period_id: period.id,
+        credits: course.credits,
+        letter: match points {
+            400 => "A",
+            300 => "B",
+            200 => "C",
+            100 => "D",
+            _ => "E",
+        },
+        points
+    })
+    .await?;
+
+    Ok(())
+}
+
+pub async fn clear_fee(student: &Student, period: &AcademicPeriod) -> laravel::Result<()> {
+    create!(FeeClearance {
+        student_id: student.id,
+        academic_period_id: period.id,
+        kind: FeeKind::Lunas
+    })
+    .await?;
+
+    Ok(())
 }

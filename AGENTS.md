@@ -25,6 +25,10 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `audit_logs`, `campus_policies`, and `student_status_histories` are append-only, enforced by database triggers.
 - Every class change locks its academic period first (`class_sections::open_period`), then checks conflicts with `Timetable`. Room overlaps are also rejected by the `class_meetings_room_free` constraint; lecturer overlaps rely on the lock.
 - Published curricula never change; copy them into a new draft. Prerequisites must sit in an earlier semester, which also rules out cycles.
+- Study plan changes lock in one order: academic period (shared), student row, then class rows by id. Class edits take the period lock exclusively, so the two never interleave.
+- `class_enrollments` holds seats and participants; `study_plan_items` is only the student's selection. An approved plan keeps its seats until its replacement is approved.
+- `final_grades` changes only when a program locks a class or a correction is approved. Lecturers never write it directly.
+- Compare date windows with `Institution::today()`, never the server date.
 - Limit program-owned data with `access.program_ids(permission)` or `access.authorize_program(permission, id)`.
 - Use the design tokens in `resources/css/nexus.css` (`--sela`, `--tepi`, `--pinggir`, colors) instead of loose values.
 

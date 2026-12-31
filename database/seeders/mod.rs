@@ -1,6 +1,7 @@
 mod demo;
 mod demo_academics;
 mod demo_names;
+mod demo_studies;
 mod reference;
 
 use laravel::db::seeder;

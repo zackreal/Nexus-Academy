@@ -57,6 +57,7 @@ pub async fn show(user: Authenticated<User>, student: Student) -> laravel::Resul
     Ok(inertia::render(
         "Students/Show",
         props! {
+            results => super::study_results::of_student(&student).await?,
             student => student,
             history => history,
             canList => access::of(user.id).await?.allows(Permission::ViewStudents),

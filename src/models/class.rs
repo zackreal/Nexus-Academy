@@ -50,6 +50,17 @@ impl AcademicPeriod {
         format!("{term} {}/{}", self.start_year, self.start_year + 1)
     }
 
+    /// Semester ke berapa untuk angkatan tertentu, tanpa memperhitungkan cuti.
+    pub fn semester_of(&self, entry_year: i32) -> i32 {
+        let half = if self.term == Term::Ganjil { 1 } else { 2 };
+
+        ((self.start_year - entry_year) * 2 + half).max(1)
+    }
+
+    pub fn plans_open(&self, today: Date) -> bool {
+        self.status != PeriodStatus::Selesai && (self.study_plan_starts_on..=self.study_plan_ends_on).contains(&today)
+    }
+
     pub async fn newest_first() -> laravel::Result<Vec<AcademicPeriod>> {
         AcademicPeriod::query()
             .order_by(AcademicPeriod::classes_start_on.desc())

@@ -8,12 +8,13 @@ interface Props extends SharedProps {
     roles: Role[];
     students: number;
     activeStudents: number;
+    tasks: { title: string; note: string; href: string; action: string }[];
     own: Student | null;
     ownershipSet: boolean;
 }
 
 export default function Dashboard() {
-    const { auth, campus, roles, students, activeStudents, own, ownershipSet } = usePage<Props>().props;
+    const { auth, campus, roles, students, activeStudents, tasks, own, ownershipSet } = usePage<Props>().props;
     const permissions = auth?.permissions ?? [];
     const canList = permissions.includes('mahasiswa.lihat');
 
@@ -37,6 +38,21 @@ export default function Dashboard() {
                     >
                         Pilih negeri atau swasta, karena aturan biaya kuliah keduanya berbeda.
                     </Notice>
+                )}
+                {tasks.length > 0 && (
+                    <Card title="Perlu Anda lihat">
+                        <ul className="daftar">
+                            {tasks.map((task) => (
+                                <li key={task.href}>
+                                    <div className="isi">
+                                        <b>{task.title}</b>
+                                        <small>{task.note}</small>
+                                    </div>
+                                    <ButtonLink href={task.href}>{task.action}</ButtonLink>
+                                </li>
+                            ))}
+                        </ul>
+                    </Card>
                 )}
                 <div className={own || canList || students > 0 ? 'utama-sisi' : undefined}>
                     {own && (

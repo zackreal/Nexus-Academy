@@ -7,7 +7,10 @@ use serde_json::json;
 
 use super::academic_periods::{self, authorize, lock};
 use crate::audit::Entry;
-use crate::models::{AcademicPeriod, Institution, PeriodStatus, User};
+use crate::models::{
+    AcademicPeriod, ClassEnrollment, ClassSection, EnrollmentStatus, GradeSheet, Institution, PeriodStatus,
+    SheetStatus, User,
+};
 
 /// Memajukan periode satu tahap: persiapan, berjalan, lalu selesai. Tahapnya tidak bisa mundur.
 pub async fn store(user: Authenticated<User>, academic_period: AcademicPeriod) -> laravel::Result<Redirect> {
@@ -40,6 +43,10 @@ pub async fn store(user: Authenticated<User>, academic_period: AcademicPeriod) -
             invalid!(period => format!("{} masih berjalan. Selesaikan periode itu dulu.", running.name()));
         }
 
+        if next == PeriodStatus::Selesai {
+            ensure_graded(&period).await?;
+        }
+
         update!(period { status: next }).await?;
 
         Entry::new(&user, "periode.ubah_status", "periode", period.id, period.name())
@@ -61,4 +68,28 @@ pub async fn store(user: Authenticated<User>, academic_period: AcademicPeriod) -
     )?;
 
     Ok(redirect!(academic_periods::index))
+}
+
+/// Periode baru boleh ditutup setelah nilai semua kelas yang punya peserta dikunci.
+async fn ensure_graded(period: &AcademicPeriod) -> laravel::Result<()> {
+    let locked = GradeSheet::query()
+        .filter(GradeSheet::status.eq(SheetStatus::Terkunci))
+        .select_column(GradeSheet::class_section_id);
+    let attended = ClassEnrollment::query()
+        .filter(ClassEnrollment::status.eq(EnrollmentStatus::Terdaftar))
+        .select_column(ClassEnrollment::class_section_id);
+    let waiting = ClassSection::query()
+        .filter(
+            ClassSection::academic_period_id.eq(period.id)
+                & ClassSection::id.is_in(attended)
+                & !ClassSection::id.is_in(locked),
+        )
+        .count()
+        .await?;
+
+    if waiting > 0 {
+        invalid!(period => format!("Nilai {waiting} kelas belum dikunci. Kunci semuanya sebelum menutup periode."));
+    }
+
+    Ok(())
 }

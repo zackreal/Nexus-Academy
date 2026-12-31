@@ -12,6 +12,38 @@ pub struct CreditTier {
     pub credits: u32,
 }
 
+#[laravel::input]
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GradeStep {
+    pub letter: String,
+    /// Bobot dalam perseratus: 350 berarti 3,50.
+    pub points: u32,
+    /// Nilai angka paling rendah, 0 sampai 100.
+    pub min_score: u32,
+}
+
+fn example_scale() -> Vec<GradeStep> {
+    [
+        ("A", 400, 80),
+        ("AB", 350, 75),
+        ("B", 300, 70),
+        ("BC", 250, 65),
+        ("C", 200, 55),
+        ("D", 100, 40),
+        ("E", 0, 0),
+    ]
+    .map(|(letter, points, min_score)| GradeStep {
+        letter: letter.into(),
+        points,
+        min_score,
+    })
+    .into()
+}
+
+fn example_passing_points() -> u32 {
+    200
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum RepeatRule {
@@ -29,6 +61,15 @@ pub struct CampusRules {
     pub repeat_rule: RepeatRule,
     pub max_leave_semesters: u32,
     pub fee_required_for_plan: bool,
+    // Versi kebijakan yang lebih lama belum menyimpan aturan di bawah ini...
+    #[serde(default = "example_scale")]
+    pub grade_scale: Vec<GradeStep>,
+    /// Bobot terendah yang dianggap lulus, dipakai untuk prasyarat.
+    #[serde(default = "example_passing_points")]
+    pub passing_points: u32,
+    /// Boleh mengambil lagi mata kuliah yang sudah lulus untuk memperbaiki nilai.
+    #[serde(default)]
+    pub retake_passed: bool,
 }
 
 impl CampusRules {
@@ -42,6 +83,9 @@ impl CampusRules {
             repeat_rule: RepeatRule::Terbaik,
             max_leave_semesters: 4,
             fee_required_for_plan: true,
+            grade_scale: example_scale(),
+            passing_points: example_passing_points(),
+            retake_passed: false,
         }
     }
 
@@ -90,7 +134,54 @@ impl CampusRules {
             ));
         }
 
+        if let Some(message) = self.scale_violation() {
+            found.push(("grade_scale", message));
+        } else if !self.grade_scale.iter().any(|step| step.points == self.passing_points) {
+            found.push(("passing_points", "Pilih nilai lulus dari skala di atas.".into()));
+        }
+
         found
+    }
+
+    fn scale_violation(&self) -> Option<String> {
+        let scale = &self.grade_scale;
+
+        for (letter, points) in national::GRADE_POINTS {
+            if !scale.iter().any(|step| step.letter == letter && step.points == points) {
+                return Some(format!(
+                    "Nilai {letter} harus ada dengan bobot {}, sesuai aturan nasional.",
+                    points / 100
+                ));
+            }
+        }
+        if scale
+            .iter()
+            .any(|step| !(1..=2).contains(&step.letter.chars().count()) || step.points > 400 || step.min_score > 100)
+        {
+            return Some(
+                "Huruf paling banyak dua karakter, bobot paling tinggi 4, dan nilai angka paling tinggi 100.".into(),
+            );
+        }
+        if scale
+            .windows(2)
+            .any(|pair| pair[1].points >= pair[0].points || pair[1].min_score >= pair[0].min_score)
+        {
+            return Some("Urutkan dari nilai tertinggi. Bobot dan nilai angkanya harus terus menurun.".into());
+        }
+        if scale.last().is_some_and(|step| step.min_score != 0) {
+            return Some("Nilai terendah harus mulai dari 0 supaya semua nilai angka punya huruf.".into());
+        }
+
+        None
+    }
+
+    /// Huruf untuk nilai angka dalam perseratus.
+    pub fn grade(&self, score: i32) -> &GradeStep {
+        self.grade_scale
+            .iter()
+            .find(|step| score >= step.min_score as i32 * 100)
+            .or(self.grade_scale.last())
+            .expect("skala nilai tidak pernah kosong")
     }
 }
 

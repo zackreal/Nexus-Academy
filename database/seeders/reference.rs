@@ -39,6 +39,10 @@ const ROLES: [RoleRow; 7] = [
             ViewClasses,
             ManageClasses,
             ManageRooms,
+            ViewPlans,
+            ManageFees,
+            LockGrades,
+            DecideCorrections,
         ],
     ),
     (
@@ -47,7 +51,14 @@ const ROLES: [RoleRow; 7] = [
         "Mengelola kegiatan akademik di satu fakultas.",
         RoleScope::Fakultas,
         true,
-        &[ViewPolicy, ViewStudents, ViewCurriculum, ViewClasses],
+        &[
+            ViewPolicy,
+            ViewStudents,
+            ViewCurriculum,
+            ViewClasses,
+            ViewPlans,
+            LockGrades,
+        ],
     ),
     (
         "operator_prodi",
@@ -62,6 +73,8 @@ const ROLES: [RoleRow; 7] = [
             ManageCurriculum,
             ViewClasses,
             ManageClasses,
+            ViewPlans,
+            LockGrades,
         ],
     ),
     (
@@ -70,7 +83,7 @@ const ROLES: [RoleRow; 7] = [
         "Melihat laporan dan data akademik universitas.",
         RoleScope::Universitas,
         true,
-        &[ViewPolicy, ViewStudents, ViewCurriculum, ViewClasses],
+        &[ViewPolicy, ViewStudents, ViewCurriculum, ViewClasses, ViewPlans],
     ),
     (
         "dosen",

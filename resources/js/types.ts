@@ -11,6 +11,10 @@ export type Permission =
     | 'kelas.lihat'
     | 'kelas.kelola'
     | 'ruang.kelola'
+    | 'krs.pantau'
+    | 'biaya.kelola'
+    | 'nilai.kunci'
+    | 'nilai.koreksi'
     | 'audit.lihat';
 
 export type Persona = 'dosen' | 'mahasiswa';
@@ -71,6 +75,12 @@ export interface Role {
     scope: 'universitas' | 'fakultas' | 'prodi' | 'pribadi';
 }
 
+export interface GradeStep {
+    letter: string;
+    points: number;
+    min_score: number;
+}
+
 export interface CampusRules {
     credit_tiers: { min_gpa: number; credits: number }[];
     min_attendance: number;
@@ -78,6 +88,9 @@ export interface CampusRules {
     repeat_rule: 'terbaik' | 'terakhir';
     max_leave_semesters: number;
     fee_required_for_plan: boolean;
+    grade_scale: GradeStep[];
+    passing_points: number;
+    retake_passed: boolean;
 }
 
 export type Term = 'ganjil' | 'genap' | 'antara';
@@ -161,4 +174,63 @@ export interface ClassSection {
     study_program: StudyProgram;
     lecturers: { id: number; lecturer_id: number; lecturer: Lecturer }[];
     meetings: Meeting[];
+}
+
+export type PlanStatus = 'draf' | 'diajukan' | 'dikembalikan' | 'disetujui';
+
+export interface StudyPlan {
+    id: number;
+    student_id: number;
+    academic_period_id: number;
+    status: PlanStatus;
+    revision: number;
+    submitted_at: string | null;
+    approved_at: string | null;
+}
+
+export interface PlanEvent {
+    id: number;
+    actor_name: string;
+    action: 'ajukan' | 'tarik' | 'setujui' | 'kembalikan' | 'ubah' | 'batal_ubah';
+    classes: string[];
+    credits: number;
+    note: string | null;
+    created_at: string;
+}
+
+export interface CreditLimit {
+    credits: number;
+    semester: number;
+    gpa: number | null;
+    period: string | null;
+}
+
+export interface StudySummary {
+    gpa: number | null;
+    credits_taken: number;
+    credits_passed: number;
+    quality: number;
+}
+
+export type SheetStatus = 'terbuka' | 'dikirim' | 'terkunci';
+
+export interface StudyResults {
+    summary: StudySummary;
+    required_credits: number;
+    repeat_rule: CampusRules['repeat_rule'];
+    periods: {
+        semester: number;
+        gpa: number | null;
+        period: AcademicPeriod;
+        pending: Course[];
+        grades: {
+            id: number;
+            course: Course;
+            credits: number;
+            score: number | null;
+            letter: string;
+            points: number;
+            counted: boolean;
+        }[];
+    }[];
 }

@@ -141,7 +141,7 @@ pub async fn demo() -> laravel::Result<()> {
             .map(|(index, student)| {
                 row!(AcademicAdvisor {
                     student_id: student.id,
-                    lecturer_id: lecturers[index % ADVISORS].id,
+                    lecturer_id: lecturers[(index + 4) % ADVISORS].id,
                     starts_on: date(2026, 9, 1),
                 })
             }),
@@ -175,7 +175,7 @@ pub async fn demo() -> laravel::Result<()> {
     })
     .await?;
 
-    Ok(())
+    super::demo_studies::seed(informatics, &lecturer).await
 }
 
 async fn account(

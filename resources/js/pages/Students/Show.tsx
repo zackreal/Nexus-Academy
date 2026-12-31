@@ -1,8 +1,9 @@
 import { Head, usePage } from '@inertiajs/react';
+import { StudyResultsView } from '@/components/StudyResultsView';
 import { ButtonLink, Card, PageHeader, StatusBadge } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { date, programName } from '@/lib/format';
-import type { SharedProps, Student, StudentStatus } from '@/types';
+import type { SharedProps, Student, StudentStatus, StudyResults } from '@/types';
 
 interface Props extends SharedProps {
     student: Student;
@@ -13,11 +14,12 @@ interface Props extends SharedProps {
         effective_on: string;
         reason: string;
     }[];
+    results: StudyResults;
     canList: boolean;
 }
 
 export default function StudentsShow() {
-    const { student, history, canList } = usePage<Props>().props;
+    const { student, history, results, canList } = usePage<Props>().props;
 
     return (
         <>
@@ -58,6 +60,8 @@ export default function StudentsShow() {
                     </dl>
                 </Card>
             </div>
+            <h2 className="judul-bagian">Hasil studi</h2>
+            <StudyResultsView results={results} />
         </>
     );
 }
