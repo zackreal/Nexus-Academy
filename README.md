@@ -1,0 +1,92 @@
+# NEXUS Academic
+
+Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, TypeScript, Tailwind, dan PostgreSQL.
+
+> **Status: fondasi.** Belum untuk dipakai kampus sungguhan. Semua mahasiswa, dosen, dan angka di data contoh adalah fiktif.
+
+## Yang sudah ada
+
+- Masuk, keluar, ganti kata sandi, verifikasi dua langkah, dan kode cadangan.
+- Tujuh peran: Super Admin, Admin Akademik, Admin Fakultas, Operator Prodi, Dosen, Mahasiswa, dan Pimpinan.
+- Hak akses per universitas, fakultas, dan program studi. Data di luar wewenang dijawab "tidak ditemukan".
+- Data institusi, fakultas, program studi, mahasiswa, dosen, dan Dosen PA.
+- Aturan nasional yang dikunci dan kebijakan kampus yang bisa diatur, dengan riwayat versi.
+- Catatan audit yang tidak bisa diubah atau dihapus, dijaga langsung di database.
+
+## Yang belum ada
+
+- Kurikulum, kelas, jadwal, KRS, presensi, nilai, KHS, dan transkrip.
+- Membuat pengguna baru dan mengubah status mahasiswa lewat halaman.
+- Atur ulang kata sandi lewat email.
+- Migrasi dari SIAKAD lama dan pelaporan PDDikti.
+
+## Menjalankan di komputer sendiri
+
+Yang diperlukan: Rust 1.99 atau lebih baru, Node.js 24, dan PostgreSQL 16 atau lebih baru.
+
+1. Buat database dan penggunanya:
+
+   ```sql
+   CREATE USER nexus WITH PASSWORD 'ganti-sandi-ini' CREATEDB;
+   CREATE DATABASE nexus OWNER nexus;
+   ```
+
+2. Salin `.env.example` menjadi `.env`, lalu isi `DATABASE_URL`:
+
+   ```
+   DATABASE_URL=postgres://nexus:ganti-sandi-ini@127.0.0.1:5432/nexus
+   ```
+
+3. Siapkan aplikasinya:
+
+   ```
+   npm ci
+   npm run build
+   cargo run -- key:generate
+   cargo run -- migrate --seed
+   cargo run
+   ```
+
+4. Buka <http://localhost:8000>.
+
+Untuk mengembangkan, `npm run dev` menjalankan server dan memuat ulang perubahan secara otomatis.
+
+### Akun contoh
+
+Akun ini hanya dibuat saat `APP_ENV=local`. Kata sandi semuanya `contoh-nexus-2027`.
+
+| Peran | Email |
+| --- | --- |
+| Super Admin | `superadmin@kampus.example` |
+| Admin Akademik | `akademik@kampus.example` |
+| Admin Fakultas | `fakultas@kampus.example` |
+| Operator Prodi | `prodi@kampus.example` |
+| Pimpinan | `pimpinan@kampus.example` |
+| Dosen | `dosen@kampus.example` |
+| Mahasiswa | `mahasiswa@kampus.example` |
+
+Selain mahasiswa, semua peran wajib memasang aplikasi autentikator saat pertama masuk. Untuk mencoba tanpa itu di komputer sendiri, isi `LOCAL_SKIP_TWO_FACTOR=true` di `.env`. Pengaturan ini diabaikan di luar lingkungan lokal.
+
+## Memeriksa perubahan
+
+```
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+npm run types:check
+npm run check
+```
+
+Tes memerlukan PostgreSQL yang berjalan. Hak `CREATEDB` di langkah 1 dipakai untuk membuat database tes.
+
+## Aturan akademik
+
+- Aturan nasional ada di `src/academics/national.rs`, mengikuti Permendiktisaintek Nomor 39 Tahun 2025 yang diubah dengan Nomor 10 Tahun 2026.
+- Kebijakan kampus ada di `src/academics/policy.rs` dan diubah lewat halaman Kebijakan akademik. Angka awalnya hanya contoh sampai kampus menetapkan peraturannya.
+- IPS dan IPK disimpan dalam perseratus: 300 berarti 3,00.
+
+## Risiko yang perlu diketahui
+
+Laravel Rust masih beta (versi 0.7.0). API-nya bisa berubah sebelum versi 1.0, jadi baca catatan rilis sebelum memperbarui, dan jangan dipakai untuk data kampus sungguhan sebelum versi stabil.
+
+Kerangka awal berasal dari [laravel/rust](https://github.com/laravel/rust) dengan lisensi MIT, lihat `docs/LISENSI-LARAVEL.md`. Lisensi untuk NEXUS Academic sendiri belum ditentukan.

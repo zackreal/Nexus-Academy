@@ -1,0 +1,12 @@
+pub mod academic_policy;
+pub mod audit_logs;
+pub mod dashboard;
+pub mod institution;
+pub mod password_confirmation;
+pub mod security;
+pub mod sessions;
+pub mod students;
+pub mod two_factor_challenge;
+pub mod user_deactivations;
+pub mod user_roles;
+pub mod users;

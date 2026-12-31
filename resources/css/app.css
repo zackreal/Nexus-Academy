@@ -1,0 +1,83 @@
+@layer theme, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import './nexus.css';
+
+@source '../js';
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+.ringkas {
+    display: grid;
+    gap: 4px;
+}
+
+.qr {
+    width: 208px;
+    padding: 12px;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.qr svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.cadangan {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 8px;
+}
+
+.cadangan li,
+.kunci-qr {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--redup);
+    font-weight: 600;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.tier {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+    gap: 12px;
+    align-items: end;
+}
+
+.tier.terkunci {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hero {
+    padding-bottom: 36px;
+}
+
+.rincian {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+    .hero {
+        padding-bottom: 28px;
+    }
+}
+
+.pro {
+    text-decoration: none;
+}
+
+.field :is(input, select, textarea):disabled {
+    background: var(--redup);
+    border-color: transparent;
+    color: var(--text);
+    opacity: 1;
+}

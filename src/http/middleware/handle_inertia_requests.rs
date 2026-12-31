@@ -1,0 +1,42 @@
+use laravel::inertia::{self, Props, props};
+use laravel::prelude::*;
+use serde_json::json;
+
+use crate::access;
+use crate::models::{Institution, User};
+
+pub struct HandleInertiaRequests;
+
+impl inertia::Middleware for HandleInertiaRequests {
+    async fn share(&self, request: &Request) -> laravel::Result<Props> {
+        let user: Option<User> = request.user().await?;
+        let auth = match user {
+            Some(user) => {
+                let access = access::of(user.id).await?;
+
+                Some(json!({
+                    "name": user.name,
+                    "email": user.email,
+                    "roles": access.roles.iter().map(|role| role.name.as_str()).collect::<Vec<_>>(),
+                    "permissions": access.permissions(),
+                }))
+            }
+            None => None,
+        };
+        let campus = Institution::query().order_by(Institution::id).first().await?;
+
+        Ok(props! {
+            auth => auth,
+            campus => campus.map(|campus| json!({ "name": campus.name, "timezone": campus.timezone })),
+            status => request.session().ok().and_then(|session| session.get::<String>("status")),
+        })
+    }
+
+    fn configure(&self, config: inertia::Config) -> inertia::Config {
+        config.encrypt_history(true)
+    }
+
+    fn error_page(&self) -> Option<&str> {
+        Some("Error")
+    }
+}

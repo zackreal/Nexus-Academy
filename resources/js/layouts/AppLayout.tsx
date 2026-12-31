@@ -1,0 +1,207 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { MobileMenu } from '@/components/Dialog';
+import { Icon, type IconName } from '@/components/Icon';
+import { Toast } from '@/components/Toast';
+import { Avatar, IconButton } from '@/components/ui';
+import { setDark, useDark } from '@/lib/theme';
+import type { Permission, SharedProps } from '@/types';
+
+interface MenuItem {
+    href: string;
+    text: string;
+    icon: IconName;
+    permission?: Permission;
+}
+
+const menu: { group: string; items: MenuItem[] }[] = [
+    { group: '', items: [{ href: '/beranda', text: 'Beranda', icon: 'beranda' }] },
+    {
+        group: 'Akademik',
+        items: [
+            { href: '/mahasiswa', text: 'Mahasiswa', icon: 'mhs', permission: 'mahasiswa.lihat' },
+            { href: '/kebijakan', text: 'Kebijakan akademik', icon: 'atur', permission: 'kebijakan.lihat' },
+        ],
+    },
+    {
+        group: 'Sistem',
+        items: [
+            { href: '/pengguna', text: 'Pengguna dan peran', icon: 'akun', permission: 'pengguna.lihat' },
+            { href: '/institusi', text: 'Institusi', icon: 'org', permission: 'institusi.kelola' },
+            { href: '/audit', text: 'Catatan audit', icon: 'audit', permission: 'audit.lihat' },
+        ],
+    },
+    { group: 'Akun', items: [{ href: '/keamanan', text: 'Keamanan akun', icon: 'aman' }] },
+];
+
+const items = menu.flatMap(({ items }) => items);
+const matches = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
+
+interface PageProps extends SharedProps {
+    student?: { name: string };
+    account?: { name: string };
+}
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+    const { props, url } = usePage<PageProps>();
+    const path = url.split('?')[0];
+    const [collapsed, setCollapsed] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+    const dark = useDark();
+    const current = items.find(({ href }) => matches(path, href));
+    const detail = props.student?.name ?? props.account?.name;
+
+    useEffect(() => setCollapsed(localStorage.getItem('nexus.ciut') === '1'), []);
+    useEffect(() => setMenuOpen(false), [path]);
+    useEffect(() => {
+        const update = () => setScrolled(window.scrollY > 12);
+        window.addEventListener('scroll', update, { passive: true });
+
+        return () => window.removeEventListener('scroll', update);
+    }, []);
+
+    if (!props.auth) return children;
+
+    return (
+        <>
+            <a className="lewati" href="#isi">
+                Lewati ke isi
+            </a>
+            <div className={collapsed ? 'app ciut' : 'app'}>
+                <Sidebar path={path} permissions={props.auth.permissions} collapsed={collapsed}>
+                    <div className="samping-k">
+                        <IconButton
+                            icon={collapsed ? 'kanan' : 'kiri'}
+                            label={collapsed ? 'Lebarkan menu' : 'Ciutkan menu'}
+                            aria-expanded={!collapsed}
+                            onClick={() => {
+                                localStorage.setItem('nexus.ciut', collapsed ? '0' : '1');
+                                setCollapsed(!collapsed);
+                            }}
+                        />
+                    </div>
+                </Sidebar>
+                <div className="badan">
+                    <header className={scrolled ? 'atas gulir' : 'atas'}>
+                        <IconButton
+                            icon="menu"
+                            label="Buka menu"
+                            className="hanya-hp"
+                            onClick={() => setMenuOpen(true)}
+                        />
+                        <nav className="jejak" aria-label="Lokasi">
+                            {path !== '/beranda' && (
+                                <>
+                                    <Link href="/beranda">Beranda</Link>
+                                    <Icon name="kanan" size={14} />
+                                </>
+                            )}
+                            {detail && current ? (
+                                <>
+                                    {current.permission && props.auth.permissions.includes(current.permission) ? (
+                                        <Link href={current.href}>{current.text}</Link>
+                                    ) : (
+                                        <span>{current.text}</span>
+                                    )}
+                                    <Icon name="kanan" size={14} />
+                                    <b>{detail}</b>
+                                </>
+                            ) : (
+                                <b>{current?.text}</b>
+                            )}
+                        </nav>
+                        <IconButton
+                            icon={dark ? 'terang' : 'gelap'}
+                            label={dark ? 'Pakai tema terang' : 'Pakai tema gelap'}
+                            onClick={() => setDark(!dark)}
+                        />
+                        <IconButton icon="keluar" label="Keluar" onClick={() => router.post('/keluar')} />
+                        <Link
+                            href="/keamanan"
+                            className="pro"
+                            aria-label={`Keamanan akun ${props.auth.name}`}
+                            title={props.auth.name}
+                        >
+                            <Avatar name={props.auth.name} />
+                        </Link>
+                    </header>
+                    <main id="isi" tabIndex={-1} style={{ outline: 'none' }}>
+                        <div className="masuk-hal" key={path}>
+                            {children}
+                        </div>
+                    </main>
+                    <footer className="kaki-app">NEXUS Academic{props.campus ? `, ${props.campus.name}` : ''}</footer>
+                </div>
+            </div>
+            {menuOpen && (
+                <MobileMenu onClose={() => setMenuOpen(false)}>
+                    <Sidebar path={path} permissions={props.auth.permissions} />
+                </MobileMenu>
+            )}
+            <Toast />
+        </>
+    );
+}
+
+interface SidebarProps {
+    path: string;
+    permissions: Permission[];
+    collapsed?: boolean;
+    children?: ReactNode;
+}
+
+function Sidebar({ path, permissions, collapsed = false, children }: SidebarProps) {
+    const nav = useRef<HTMLElement>(null);
+    const [top, setTop] = useState<number | null>(null);
+
+    useLayoutEffect(() => {
+        const element = nav.current;
+        if (!element) return;
+
+        const update = () => setTop(element.querySelector<HTMLElement>('[aria-current]')?.offsetTop ?? null);
+        const observer = new ResizeObserver(update);
+        update();
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, [path, collapsed]);
+
+    return (
+        <div className="samping">
+            <div className="merek">
+                <span>
+                    N<span className="sisa">EXUS</span>
+                </span>
+                <small>Academic</small>
+            </div>
+            <nav className="menu" ref={nav} aria-label="Menu utama">
+                {top !== null && <i className="ind" style={{ transform: `translateY(${top}px)` }} />}
+                {menu.map(({ group, items }) => {
+                    const allowed = items.filter((item) => !item.permission || permissions.includes(item.permission));
+
+                    return (
+                        allowed.length > 0 && (
+                            <div key={group}>
+                                {group && <div className="menu-g">{group}</div>}
+                                {allowed.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        aria-current={matches(path, item.href) ? 'page' : undefined}
+                                        aria-label={item.text}
+                                        title={collapsed ? item.text : undefined}
+                                    >
+                                        <Icon name={item.icon} />
+                                        <span>{item.text}</span>
+                                    </Link>
+                                ))}
+                            </div>
+                        )
+                    );
+                })}
+            </nav>
+            {children}
+        </div>
+    );
+}
