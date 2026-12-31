@@ -1,4 +1,5 @@
 mod demo;
+mod demo_academics;
 mod demo_names;
 mod reference;
 

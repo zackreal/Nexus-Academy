@@ -1,4 +1,4 @@
-import type { StudentStatus, StudyProgram, Timezone } from '@/types';
+import type { AcademicPeriod, ClassSection, CourseKind, Slot, StudentStatus, StudyProgram, Timezone } from '@/types';
 
 const zones: Record<Timezone, string> = { WIB: 'Asia/Jakarta', WITA: 'Asia/Makassar', WIT: 'Asia/Jayapura' };
 
@@ -48,3 +48,28 @@ export const studentStatuses: Record<StudentStatus, [string, Tone]> = {
     mutasi: ['Mutasi', 'netral'],
     wafat: ['Wafat', 'netral'],
 };
+
+export const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+export const clock = (minutes: number) =>
+    `${String(Math.floor(minutes / 60)).padStart(2, '0')}.${String(minutes % 60).padStart(2, '0')}`;
+
+export const slotTime = (slot: Slot) => `${days[slot.day - 1]} ${clock(slot.starts_at)} sampai ${clock(slot.ends_at)}`;
+
+export const terms = { ganjil: 'Ganjil', genap: 'Genap', antara: 'Antara' };
+
+export const periodName = (period: AcademicPeriod) =>
+    `${terms[period.term]} ${period.start_year}/${period.start_year + 1}`;
+
+export const dateRange = (from: string, to: string) => `${date(from)} sampai ${date(to)}`;
+
+export const courseKinds: Record<CourseKind, string> = {
+    wajib_nasional: 'Wajib nasional',
+    wajib_prodi: 'Wajib prodi',
+    pilihan: 'Pilihan',
+};
+
+export const classCode = (section: ClassSection) => `${section.course.code}-${section.section}`;
+
+export const lecturerNames = (section: ClassSection) =>
+    section.lecturers.map(({ lecturer }) => lecturer.name).join('; ') || 'Belum ada dosen';

@@ -29,7 +29,17 @@ const ROLES: [RoleRow; 7] = [
         "Mengelola kebijakan dan kegiatan akademik universitas.",
         RoleScope::Universitas,
         true,
-        &[ViewPolicy, ManagePolicy, ViewStudents],
+        &[
+            ViewPolicy,
+            ManagePolicy,
+            ViewStudents,
+            ManagePeriods,
+            ViewCurriculum,
+            ManageCurriculum,
+            ViewClasses,
+            ManageClasses,
+            ManageRooms,
+        ],
     ),
     (
         "admin_fakultas",
@@ -37,7 +47,7 @@ const ROLES: [RoleRow; 7] = [
         "Mengelola kegiatan akademik di satu fakultas.",
         RoleScope::Fakultas,
         true,
-        &[ViewPolicy, ViewStudents],
+        &[ViewPolicy, ViewStudents, ViewCurriculum, ViewClasses],
     ),
     (
         "operator_prodi",
@@ -45,7 +55,14 @@ const ROLES: [RoleRow; 7] = [
         "Mengelola administrasi akademik di satu program studi.",
         RoleScope::Prodi,
         true,
-        &[ViewPolicy, ViewStudents],
+        &[
+            ViewPolicy,
+            ViewStudents,
+            ViewCurriculum,
+            ManageCurriculum,
+            ViewClasses,
+            ManageClasses,
+        ],
     ),
     (
         "pimpinan",
@@ -53,7 +70,7 @@ const ROLES: [RoleRow; 7] = [
         "Melihat laporan dan data akademik universitas.",
         RoleScope::Universitas,
         true,
-        &[ViewPolicy, ViewStudents],
+        &[ViewPolicy, ViewStudents, ViewCurriculum, ViewClasses],
     ),
     (
         "dosen",

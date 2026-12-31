@@ -2,7 +2,7 @@
 
 Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, TypeScript, Tailwind, dan PostgreSQL.
 
-> **Status: fondasi.** Belum untuk dipakai kampus sungguhan. Semua mahasiswa, dosen, dan angka di data contoh adalah fiktif.
+> **Status: tahap awal.** Belum untuk dipakai kampus sungguhan. Semua mahasiswa, dosen, dan angka di data contoh adalah fiktif.
 
 ## Yang sudah ada
 
@@ -11,13 +11,18 @@ Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, 
 - Hak akses per universitas, fakultas, dan program studi. Data di luar wewenang dijawab "tidak ditemukan".
 - Data institusi, fakultas, program studi, mahasiswa, dosen, dan Dosen PA.
 - Aturan nasional yang dikunci dan kebijakan kampus yang bisa diatur, dengan riwayat versi.
+- Periode akademik (KRS, kuliah, nilai) dengan tahap disiapkan, berjalan, dan selesai.
+- Mata kuliah dan kurikulum per angkatan, lengkap dengan peta prasyarat. Kurikulum yang sudah berlaku dikunci, dan perubahannya dibuat sebagai kurikulum baru.
+- Ruang, kelas, dan jadwal mingguan. Bentrok ruang dan dosen ditolak, slot kosong disarankan, dan hanya kelas yang lengkap yang bisa terbit.
+- Jadwal mengajar untuk dosen, serta kurikulum dan kelas yang dibuka untuk mahasiswa.
 - Catatan audit yang tidak bisa diubah atau dihapus, dijaga langsung di database.
 
 ## Yang belum ada
 
-- Kurikulum, kelas, jadwal, KRS, presensi, nilai, KHS, dan transkrip.
+- KRS, presensi, nilai, KHS, dan transkrip.
 - Membuat pengguna baru dan mengubah status mahasiswa lewat halaman.
 - Atur ulang kata sandi lewat email.
+- Pemberitahuan ke dosen dan mahasiswa saat jadwal berubah.
 - Migrasi dari SIAKAD lama dan pelaporan PDDikti.
 
 ## Menjalankan di komputer sendiri
@@ -51,6 +56,10 @@ Yang diperlukan: Rust 1.99 atau lebih baru, Node.js 24, dan PostgreSQL 16 atau l
 
 Untuk mengembangkan, `npm run dev` menjalankan server dan memuat ulang perubahan secara otomatis.
 
+### Memperbarui dari versi sebelumnya
+
+Setelah mengambil kode terbaru, jalankan `npm ci`, `npm run build`, lalu `cargo run -- migrate:fresh --seed`. Perintah terakhir **menghapus seluruh isi database** dan membuat ulang data contoh, jadi pakai hanya di komputer sendiri.
+
 ### Akun contoh
 
 Akun ini hanya dibuat saat `APP_ENV=local`. Kata sandi semuanya `contoh-nexus-2027`.
@@ -83,6 +92,7 @@ Tes memerlukan PostgreSQL yang berjalan. Hak `CREATEDB` di langkah 1 dipakai unt
 
 - Aturan nasional ada di `src/academics/national.rs`, mengikuti Permendiktisaintek Nomor 39 Tahun 2025 yang diubah dengan Nomor 10 Tahun 2026.
 - Kebijakan kampus ada di `src/academics/policy.rs` dan diubah lewat halaman Kebijakan akademik. Angka awalnya hanya contoh sampai kampus menetapkan peraturannya.
+- Pemeriksaan kurikulum ada di `src/academics/curriculum.rs`, dan pencarian bentrok serta slot kosong di `src/academics/timetable.rs`. Jam selesai kelas diisi otomatis dengan 50 menit per SKS, tetapi bisa diubah.
 - IPS dan IPK disimpan dalam perseratus: 300 berarti 3,00.
 
 ## Risiko yang perlu diketahui

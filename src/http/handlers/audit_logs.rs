@@ -10,7 +10,17 @@ use crate::models::{AuditLog, User};
 pub struct Filters {
     #[validate(max_length(100))]
     cari: Option<String>,
-    #[validate(one_of(["akun", "pengguna", "kebijakan", "institusi"]))]
+    #[validate(one_of([
+        "akun",
+        "pengguna",
+        "kebijakan",
+        "institusi",
+        "periode",
+        "ruang",
+        "matakuliah",
+        "kurikulum",
+        "kelas"
+    ]))]
     jenis: Option<String>,
 }
 

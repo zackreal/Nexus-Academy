@@ -5,14 +5,21 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
 import { Avatar, IconButton } from '@/components/ui';
 import { setDark, useDark } from '@/lib/theme';
-import type { Permission, SharedProps } from '@/types';
+import type { Permission, Persona, SharedProps } from '@/types';
 
 interface MenuItem {
     href: string;
     text: string;
     icon: IconName;
     permission?: Permission;
+    persona?: Persona;
 }
+
+/** Cukup salah satu syarat: izin kerja, atau peran pribadi sebagai dosen atau mahasiswa. */
+const allows = (auth: NonNullable<SharedProps['auth']>, { permission, persona }: MenuItem) =>
+    (!permission && !persona) ||
+    (permission !== undefined && auth.permissions.includes(permission)) ||
+    (persona !== undefined && auth.personas.includes(persona));
 
 const menu: { group: string; items: MenuItem[] }[] = [
     { group: '', items: [{ href: '/beranda', text: 'Beranda', icon: 'beranda' }] },
@@ -20,7 +27,26 @@ const menu: { group: string; items: MenuItem[] }[] = [
         group: 'Akademik',
         items: [
             { href: '/mahasiswa', text: 'Mahasiswa', icon: 'mhs', permission: 'mahasiswa.lihat' },
+            {
+                href: '/kurikulum',
+                text: 'Kurikulum',
+                icon: 'kurikulum',
+                permission: 'kurikulum.lihat',
+                persona: 'mahasiswa',
+            },
+            { href: '/mata-kuliah', text: 'Mata kuliah', icon: 'buku', permission: 'kurikulum.lihat' },
+            { href: '/penawaran-kelas', text: 'Kelas yang dibuka', icon: 'kelas', persona: 'mahasiswa' },
             { href: '/kebijakan', text: 'Kebijakan akademik', icon: 'atur', permission: 'kebijakan.lihat' },
+        ],
+    },
+    {
+        group: 'Perkuliahan',
+        items: [
+            { href: '/periode', text: 'Periode akademik', icon: 'jam', permission: 'kelas.lihat' },
+            { href: '/kelas', text: 'Kelas', icon: 'kelas', permission: 'kelas.lihat' },
+            { href: '/jadwal', text: 'Jadwal mingguan', icon: 'jadwal', permission: 'kelas.lihat' },
+            { href: '/ruang', text: 'Ruang', icon: 'ruang', permission: 'kelas.lihat' },
+            { href: '/jadwal-mengajar', text: 'Jadwal mengajar', icon: 'jadwal', persona: 'dosen' },
         ],
     },
     {
@@ -40,6 +66,7 @@ const matches = (path: string, href: string) => path === href || path.startsWith
 interface PageProps extends SharedProps {
     student?: { name: string };
     account?: { name: string };
+    curriculum?: { name: string };
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -50,7 +77,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     const [scrolled, setScrolled] = useState(false);
     const dark = useDark();
     const current = items.find(({ href }) => matches(path, href));
-    const detail = props.student?.name ?? props.account?.name;
+    const detail = props.student?.name ?? props.account?.name ?? props.curriculum?.name;
 
     useEffect(() => setCollapsed(localStorage.getItem('nexus.ciut') === '1'), []);
     useEffect(() => setMenuOpen(false), [path]);
@@ -69,7 +96,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 Lewati ke isi
             </a>
             <div className={collapsed ? 'app ciut' : 'app'}>
-                <Sidebar path={path} permissions={props.auth.permissions} collapsed={collapsed}>
+                <Sidebar path={path} auth={props.auth} collapsed={collapsed}>
                     <div className="samping-k">
                         <IconButton
                             icon={collapsed ? 'kanan' : 'kiri'}
@@ -136,7 +163,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </div>
             {menuOpen && (
                 <MobileMenu onClose={() => setMenuOpen(false)}>
-                    <Sidebar path={path} permissions={props.auth.permissions} />
+                    <Sidebar path={path} auth={props.auth} />
                 </MobileMenu>
             )}
             <Toast />
@@ -146,12 +173,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
 interface SidebarProps {
     path: string;
-    permissions: Permission[];
+    auth: NonNullable<SharedProps['auth']>;
     collapsed?: boolean;
     children?: ReactNode;
 }
 
-function Sidebar({ path, permissions, collapsed = false, children }: SidebarProps) {
+function Sidebar({ path, auth, collapsed = false, children }: SidebarProps) {
     const nav = useRef<HTMLElement>(null);
     const [top, setTop] = useState<number | null>(null);
 
@@ -178,7 +205,7 @@ function Sidebar({ path, permissions, collapsed = false, children }: SidebarProp
             <nav className="menu" ref={nav} aria-label="Menu utama">
                 {top !== null && <i className="ind" style={{ transform: `translateY(${top}px)` }} />}
                 {menu.map(({ group, items }) => {
-                    const allowed = items.filter((item) => !item.permission || permissions.includes(item.permission));
+                    const allowed = items.filter((item) => allows(auth, item));
 
                     return (
                         allowed.length > 0 && (

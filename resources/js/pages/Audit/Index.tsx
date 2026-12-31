@@ -43,6 +43,11 @@ export default function AuditIndex() {
                                 ['pengguna', 'Pengguna dan peran'],
                                 ['kebijakan', 'Kebijakan'],
                                 ['institusi', 'Institusi'],
+                                ['periode', 'Periode akademik'],
+                                ['ruang', 'Ruang'],
+                                ['matakuliah', 'Mata kuliah'],
+                                ['kurikulum', 'Kurikulum'],
+                                ['kelas', 'Kelas dan jadwal'],
                             ]}
                         />
                     )}
@@ -90,6 +95,25 @@ const actions: Record<string, string> = {
     'pengguna.aktifkan': 'Akun diaktifkan lagi',
     'kebijakan.ubah': 'Kebijakan akademik diubah',
     'institusi.ubah': 'Data institusi diubah',
+    'periode.buat': 'Periode akademik dibuat',
+    'periode.ubah': 'Periode akademik diubah',
+    'periode.ubah_status': 'Tahap periode diubah',
+    'ruang.buat': 'Ruang ditambahkan',
+    'ruang.ubah': 'Ruang diubah',
+    'matakuliah.buat': 'Mata kuliah ditambahkan',
+    'matakuliah.ubah': 'Mata kuliah diubah',
+    'kurikulum.buat': 'Draf kurikulum dibuat',
+    'kurikulum.ubah': 'Kurikulum diubah',
+    'kurikulum.hapus': 'Draf kurikulum dihapus',
+    'kurikulum.terbitkan': 'Kurikulum diterbitkan',
+    'kurikulum.tambah_matakuliah': 'Mata kuliah masuk kurikulum',
+    'kurikulum.ubah_matakuliah': 'Penempatan mata kuliah diubah',
+    'kurikulum.lepas_matakuliah': 'Mata kuliah dilepas dari kurikulum',
+    'kelas.buka': 'Kelas dibuka',
+    'kelas.ubah': 'Kelas diubah',
+    'kelas.hapus': 'Draf kelas dihapus',
+    'kelas.terbitkan': 'Kelas diterbitkan',
+    'kelas.tarik': 'Kelas ditarik menjadi draf',
 };
 
 function Event({ entry }: { entry: Entry }) {

@@ -19,6 +19,7 @@ impl inertia::Middleware for HandleInertiaRequests {
                     "email": user.email,
                     "roles": access.roles.iter().map(|role| role.name.as_str()).collect::<Vec<_>>(),
                     "permissions": access.permissions(),
+                    "personas": access.personas(),
                 }))
             }
             None => None,

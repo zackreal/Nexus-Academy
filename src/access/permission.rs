@@ -14,18 +14,36 @@ pub enum Permission {
     ManagePolicy,
     #[serde(rename = "mahasiswa.lihat")]
     ViewStudents,
+    #[serde(rename = "periode.kelola")]
+    ManagePeriods,
+    #[serde(rename = "kurikulum.lihat")]
+    ViewCurriculum,
+    #[serde(rename = "kurikulum.kelola")]
+    ManageCurriculum,
+    #[serde(rename = "kelas.lihat")]
+    ViewClasses,
+    #[serde(rename = "kelas.kelola")]
+    ManageClasses,
+    #[serde(rename = "ruang.kelola")]
+    ManageRooms,
     #[serde(rename = "audit.lihat")]
     ViewAudit,
 }
 
 impl Permission {
-    pub const ALL: [Permission; 7] = [
+    pub const ALL: [Permission; 13] = [
         Permission::ViewUsers,
         Permission::ManageUsers,
         Permission::ManageInstitution,
         Permission::ViewPolicy,
         Permission::ManagePolicy,
         Permission::ViewStudents,
+        Permission::ManagePeriods,
+        Permission::ViewCurriculum,
+        Permission::ManageCurriculum,
+        Permission::ViewClasses,
+        Permission::ManageClasses,
+        Permission::ManageRooms,
         Permission::ViewAudit,
     ];
 
@@ -37,6 +55,12 @@ impl Permission {
             Permission::ViewPolicy => "kebijakan.lihat",
             Permission::ManagePolicy => "kebijakan.kelola",
             Permission::ViewStudents => "mahasiswa.lihat",
+            Permission::ManagePeriods => "periode.kelola",
+            Permission::ViewCurriculum => "kurikulum.lihat",
+            Permission::ManageCurriculum => "kurikulum.kelola",
+            Permission::ViewClasses => "kelas.lihat",
+            Permission::ManageClasses => "kelas.kelola",
+            Permission::ManageRooms => "ruang.kelola",
             Permission::ViewAudit => "audit.lihat",
         }
     }

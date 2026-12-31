@@ -91,10 +91,44 @@ impl Access {
         laravel::abort_unless(self.reaches(permission).any(|reach| reach == Reach::University), 403)
     }
 
+    /// Program studi yang tercakup sebuah izin.
+    pub async fn program_ids(&self, permission: Permission) -> laravel::Result<Vec<i64>> {
+        let programs = StudyProgram::query().order_by(StudyProgram::code).get().await?;
+        let reaches: Vec<Reach> = self.reaches(permission).collect();
+
+        Ok(programs
+            .iter()
+            .filter(|program| {
+                reaches.iter().any(|reach| match reach {
+                    Reach::University => true,
+                    Reach::Faculty(id) => *id == program.faculty_id,
+                    Reach::Program(id) => *id == program.id,
+                })
+            })
+            .map(|program| program.id)
+            .collect())
+    }
+
+    /// Tanpa izin sama sekali dijawab 403, program studi di luar cakupan dijawab 404.
+    pub async fn authorize_program(&self, permission: Permission, program_id: i64) -> laravel::Result<()> {
+        self.authorize(permission)?;
+
+        laravel::abort_unless(self.program_ids(permission).await?.contains(&program_id), 404)
+    }
+
     pub fn permissions(&self) -> Vec<Permission> {
         Permission::ALL
             .into_iter()
             .filter(|permission| self.allows(*permission))
+            .collect()
+    }
+
+    /// Peran pribadi menentukan halaman yang berisi data milik pengguna sendiri.
+    pub fn personas(&self) -> Vec<&str> {
+        self.roles
+            .iter()
+            .filter(|role| role.scope == RoleScope::Pribadi)
+            .map(|role| role.code.as_str())
             .collect()
     }
 

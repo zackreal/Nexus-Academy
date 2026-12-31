@@ -23,6 +23,9 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Every handler authorizes on the server through `access::of(user.id)`. Limit student queries with `access::visible_students(&user)`; records out of reach answer 404.
 - Sensitive changes write an `audit::Entry` inside the same transaction.
 - `audit_logs`, `campus_policies`, and `student_status_histories` are append-only, enforced by database triggers.
+- Every class change locks its academic period first (`class_sections::open_period`), then checks conflicts with `Timetable`. Room overlaps are also rejected by the `class_meetings_room_free` constraint; lecturer overlaps rely on the lock.
+- Published curricula never change; copy them into a new draft. Prerequisites must sit in an earlier semester, which also rules out cycles.
+- Limit program-owned data with `access.program_ids(permission)` or `access.authorize_program(permission, id)`.
 - Use the design tokens in `resources/css/nexus.css` (`--sela`, `--tepi`, `--pinggir`, colors) instead of loose values.
 
 ## Commands

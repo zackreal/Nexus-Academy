@@ -81,3 +81,105 @@
     color: var(--text);
     opacity: 1;
 }
+
+fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+legend {
+    padding: 0;
+    font: 600 1rem/1.5rem var(--font-tampil);
+}
+
+fieldset.tumpukan > legend {
+    margin-bottom: 8px;
+}
+
+.pertemuan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+    gap: 12px;
+    align-items: end;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--redup);
+}
+
+.pertemuan > .field:nth-child(3) {
+    grid-column: 1;
+}
+
+.pertemuan > .ibtn {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.pertemuan > .field:nth-child(3),
+.pertemuan > .field:nth-child(4) {
+    grid-row: 2;
+}
+
+.daftar.pilihan {
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+.daftar.pilihan > li {
+    padding: 8px 0;
+}
+
+.daftar button.isi {
+    text-align: left;
+    min-height: 44px;
+}
+
+.chip.antara {
+    width: 100%;
+    min-height: 44px;
+}
+
+.blok.draf {
+    outline: 1.5px dashed currentcolor;
+    outline-offset: -3px;
+}
+
+.dl-baris {
+    display: contents;
+}
+
+.penawaran .field {
+    width: 220px;
+}
+
+.kepala-a .field {
+    min-width: 200px;
+}
+
+.peta-ket {
+    max-width: 60ch;
+}
+
+.daftar button.isi small {
+    font-weight: 400;
+}
+
+.blok:not(.pendek, .sempit) .hanya-d {
+    white-space: normal;
+}
+
+@media (max-width: 700px) {
+    .penawaran .field,
+    .kepala-a .field {
+        width: 100%;
+    }
+}
+
+.minggu-g {
+    padding-bottom: 12px;
+    min-width: 0;
+    overflow-x: auto;
+}

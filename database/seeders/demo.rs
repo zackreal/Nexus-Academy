@@ -29,14 +29,23 @@ const PROGRAMS: [(&str, &str, &str, i32); 9] = [
     ("542", "Administrasi Publik", "FISIP", 72),
 ];
 
-const LECTURERS: [&str; 6] = [
+const LECTURERS: [&str; 12] = [
     "Dr. Maya Kusumawardani, M.Kom.",
     "Dr. Bambang Suryono, M.T.",
     "Indah Permatasari, M.Kom.",
     "Fajar Nugraha, M.Cs.",
     "Nurul Hidayah, M.Kom.",
     "Yosef Tanoto, M.Sc.",
+    "Prof. Dr. Retno Wulandari",
+    "Andreas Simanjuntak, M.T.",
+    "Dewi Anggraini, M.Si.",
+    "Rizal Firmansyah, M.Kom.",
+    "Ketut Ariawan, M.T.",
+    "Siti Rahmawati, M.Hum.",
 ];
+
+/// Hanya sebagian dosen contoh yang menjadi Dosen PA.
+const ADVISORS: usize = 6;
 
 /// Orang dan akun fiktif untuk mencoba setiap peran. Menolak berjalan di luar lingkungan lokal dan pengujian.
 #[seeder(without_events)]
@@ -132,12 +141,14 @@ pub async fn demo() -> laravel::Result<()> {
             .map(|(index, student)| {
                 row!(AcademicAdvisor {
                     student_id: student.id,
-                    lecturer_id: lecturers[index % lecturers.len()].id,
+                    lecturer_id: lecturers[index % ADVISORS].id,
                     starts_on: date(2026, 9, 1),
                 })
             }),
     )
     .await?;
+
+    super::demo_academics::seed(informatics, &lecturers).await?;
 
     account("Sinta Maharani", "superadmin", "super_admin", None, None).await?;
     account("Hendra Wirawan", "akademik", "admin_akademik", None, None).await?;

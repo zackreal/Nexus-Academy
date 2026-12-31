@@ -5,17 +5,19 @@ interface DialogProps {
     title: string;
     onClose: () => void;
     footer?: ReactNode;
+    /** Membuka panel dari sisi kanan, untuk formulir yang panjang. */
+    drawer?: boolean;
     children: ReactNode;
 }
 
-export function Dialog({ title, onClose, footer, children }: DialogProps) {
+export function Dialog({ title, onClose, footer, drawer = false, children }: DialogProps) {
     const ref = useModal();
     const id = useId();
 
     return (
         <dialog
             ref={ref}
-            className="dlg modal"
+            className={drawer ? 'dlg laci' : 'dlg modal'}
             aria-labelledby={id}
             onCancel={(event) => {
                 event.preventDefault();
