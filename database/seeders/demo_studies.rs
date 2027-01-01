@@ -1,15 +1,17 @@
 use std::collections::HashMap;
 
 use laravel::model::{create, row};
+use laravel::time::ToSpan;
 use laravel::time::civil::date;
 use serde_json::json;
 
 use crate::academics::study_plan::{Planner, credits};
 use crate::models::{
-    AcademicPeriod, AssessmentComponent, AssessmentScore, CampusPolicy, ClassEnrollment, ClassSection, ComponentScore,
-    CorrectionStatus, Course, CourseKind, Curriculum, CurriculumCourse, EnrollmentStatus, FeeClearance, FeeKind,
-    FinalGrade, GradeChange, GradeCorrection, GradeSheet, GradeValue, PeriodStatus, PlanAction, PlanStatus,
-    SheetStatus, Student, StudentStatus, StudyPlan, StudyPlanEvent, StudyPlanItem, StudyProgram, Term, User,
+    AcademicPeriod, AssessmentComponent, AssessmentScore, AttendanceRecord, AttendanceStatus, CampusPolicy,
+    ClassEnrollment, ClassSection, ClassSession, ComponentScore, CorrectionStatus, Course, CourseKind, Curriculum,
+    CurriculumCourse, Delivery, EnrollmentStatus, FeeClearance, FeeKind, FinalGrade, GradeChange, GradeCorrection,
+    GradeSheet, GradeValue, PeriodStatus, PlanAction, PlanStatus, SheetStatus, Student, StudentStatus, StudyPlan,
+    StudyPlanEvent, StudyPlanItem, StudyProgram, Term, User,
 };
 
 const DEMO_NIM: &str = "245110042";
@@ -176,7 +178,7 @@ async fn running(period: &AcademicPeriod, students: &[Student], lecturer: &User)
     let policy = CampusPolicy::current().await?;
     let classes = ClassSection::query()
         .filter(ClassSection::academic_period_id.eq(period.id))
-        .with(ClassSection::course)
+        .with((ClassSection::course, ClassSection::meetings))
         .order_by(ClassSection::id)
         .get()
         .await?;
@@ -244,6 +246,8 @@ async fn running(period: &AcademicPeriod, students: &[Student], lecturer: &User)
             })
         }))
         .await?;
+
+        attendance(class, period, &participants, lecturer).await?;
 
         let mut parts = Vec::new();
         for (index, (name, weight)) in [("Tugas", 30), ("UTS", 30), ("UAS", 40)].into_iter().enumerate() {
@@ -328,6 +332,75 @@ async fn running(period: &AcademicPeriod, students: &[Student], lecturer: &User)
     }
 
     Ok(())
+}
+
+/// Enam belas pertemuan mingguan. Kelas yang nilainya masih terbuka kurang dua, supaya pencatatannya bisa dicoba.
+async fn attendance(
+    class: &ClassSection,
+    period: &AcademicPeriod,
+    participants: &[&&Student],
+    lecturer: &User,
+) -> laravel::Result<()> {
+    let Some(meeting) = class.meetings.first() else {
+        return Ok(());
+    };
+    if class.course.delivery == Delivery::Bimbingan || participants.is_empty() {
+        return Ok(());
+    }
+
+    let first = period.classes_start_on.checked_add((meeting.day - 1).days())?;
+    let count = if class.course.code == STILL_OPEN { 14 } else { 16 };
+
+    for number in 1..=count {
+        let session = create!(ClassSession {
+            class_section_id: class.id,
+            number,
+            held_on: first.checked_add(((number - 1) * 7).days())?.min(period.classes_end_on),
+            topic: match number {
+                1 => "Pengantar dan kontrak kuliah".to_owned(),
+                8 => "Ujian tengah semester".to_owned(),
+                16 => "Ujian akhir semester".to_owned(),
+                _ => format!("Pokok bahasan {}", if number < 8 { number - 1 } else { number - 2 }),
+            },
+            recorded_by: lecturer.id,
+        })
+        .await?;
+
+        AttendanceRecord::insert(participants.iter().map(|student| {
+            row!(AttendanceRecord {
+                class_session_id: session.id,
+                student_id: student.id,
+                status: presence(student, class, number)
+            })
+        }))
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Kebanyakan mahasiswa jarang absen, dan sebagian kecil berada di bawah batas minimal.
+fn presence(student: &Student, class: &ClassSection, number: i32) -> AttendanceStatus {
+    use AttendanceStatus::{Alpa, Hadir, Izin, Sakit};
+
+    if student.nim == DEMO_NIM {
+        return match (class.id % 4, number) {
+            (_, 5) => Izin,
+            (1 | 2, 11) => Sakit,
+            (1, 3 | 9) => Alpa,
+            _ => Hadir,
+        };
+    }
+
+    let roll = (student.id * 37 + class.id * 101 + i64::from(number) * 53 + student.id * i64::from(number) * 17) % 100;
+    let absent = if (student.id + class.id) % 19 == 0 { 38 } else { 9 };
+
+    match roll {
+        roll if roll >= absent => Hadir,
+        roll if roll % 3 == 0 => Izin,
+        roll if roll % 3 == 1 => Sakit,
+        _ => Alpa,
+    }
 }
 
 async fn correction(

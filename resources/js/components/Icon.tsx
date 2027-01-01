@@ -47,6 +47,7 @@ const glyphs = {
     jeda: { line: 'M7 4.500v11M13 4.500v11' },
     putar: { soft: 'M6 4l10 6-10 6z' },
     jadwal: { soft: 'M3 5h14v12H3z', line: 'M3 8.500h14M7 3v3M13 3v3' },
+    hadir: { soft: 'M3 5h14v12H3z', line: 'M7 3v3M13 3v3M7 11.500l2.200 2.200L13.200 9.500' },
     kelas: { soft: 'M3 4h14v9H3z', line: 'M10 13v4M6.500 17h7M6.500 7.500h5' },
     ruang: { soft: 'M5 3h10v14H5z', line: 'M3 17h14M11.800 10v.200M15 17V3H5v14' },
     buku: { soft: 'M4 3h12v14H4z', line: 'M7.500 3v14M10.500 7h3' },

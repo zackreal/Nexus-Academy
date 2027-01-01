@@ -22,11 +22,13 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - National rules live in `src/academics/national.rs` and must never be editable in the app. Campus rules live in `src/academics/policy.rs` and are versioned.
 - Every handler authorizes on the server through `access::of(user.id)`. Limit student queries with `access::visible_students(&user)`; records out of reach answer 404.
 - Sensitive changes write an `audit::Entry` inside the same transaction.
-- `audit_logs`, `campus_policies`, and `student_status_histories` are append-only, enforced by database triggers.
+- `audit_logs`, `campus_policies`, `student_status_histories`, and `attendance_corrections` are append-only, enforced by database triggers.
 - Every class change locks its academic period first (`class_sections::open_period`), then checks conflicts with `Timetable`. Room overlaps are also rejected by the `class_meetings_room_free` constraint; lecturer overlaps rely on the lock.
 - Published curricula never change; copy them into a new draft. Prerequisites must sit in an earlier semester, which also rules out cycles.
 - Study plan changes lock in one order: academic period (shared), student row, then class rows by id. Class edits take the period lock exclusively, so the two never interleave.
 - `class_enrollments` holds seats and participants; `study_plan_items` is only the student's selection. An approved plan keeps its seats until its replacement is approved.
+- Attendance is open only while the class's grade sheet is `Terbuka`. Recording, correcting, and deleting all lock the class row first. Changing a saved meeting always needs a reason, and only the last meeting can be deleted so numbers stay gapless.
+- `attendance_records` point to the student, not the enrollment, so history survives study plan changes. Recaps count current participants only, from `attendance::tallies`.
 - `final_grades` changes only when a program locks a class or a correction is approved. Lecturers never write it directly.
 - Compare date windows with `Institution::today()`, never the server date.
 - Limit program-owned data with `access.program_ids(permission)` or `access.authorize_program(permission, id)`.

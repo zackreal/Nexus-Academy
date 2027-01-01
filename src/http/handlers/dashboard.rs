@@ -1,13 +1,17 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use laravel::time::civil::Date;
 
 use serde::Serialize;
 
 use super::advisees::advised_by;
+use super::student_attendance::at_risk;
+use crate::academics::attendance;
 use crate::access::{self, Permission};
 use crate::models::{
-    AcademicPeriod, ClassEnrollment, ClassLecturer, ClassSection, CorrectionStatus, GradeCorrection, GradeSheet,
-    Institution, Lecturer, PeriodStatus, PlanStatus, SheetStatus, Student, StudentStatus, StudyPlan, User,
+    AcademicPeriod, CampusPolicy, ClassEnrollment, ClassLecturer, ClassSection, CorrectionStatus, EnrollmentStatus,
+    GradeCorrection, GradeSheet, Institution, Lecturer, PeriodStatus, PlanStatus, SheetStatus, Student, StudentStatus,
+    StudyPlan, User,
 };
 
 #[laravel::auth::page(home)]
@@ -48,7 +52,7 @@ struct Task {
     action: &'static str,
 }
 
-/// Pekerjaan KRS dan nilai yang sedang menunggu pengguna ini.
+/// Pekerjaan KRS, presensi, dan nilai yang sedang menunggu pengguna ini.
 async fn tasks(user: &User, own: Option<&Student>) -> laravel::Result<Vec<Task>> {
     let access = access::of(user.id).await?;
     let today = Institution::today().await?;
@@ -81,6 +85,22 @@ async fn tasks(user: &User, own: Option<&Student>) -> laravel::Result<Vec<Task>>
         });
     }
 
+    if let Some(student) = own {
+        let (near, short) = at_risk(student).await?;
+
+        if near + short > 0 {
+            tasks.push(Task {
+                title: match (near, short) {
+                    (_, 0) => format!("Kehadiran Anda di {near} mata kuliah hampir di batas minimal"),
+                    _ => format!("Kehadiran Anda di {short} mata kuliah di bawah batas minimal"),
+                },
+                note: "Bila ada catatan yang keliru, hubungi dosen pengampunya.".into(),
+                href: "/kehadiran",
+                action: "Lihat kehadiran",
+            });
+        }
+    }
+
     if let Some(lecturer) = Lecturer::of_user(user.id).await? {
         let advised = Student::query()
             .filter(advised_by(user).await?)
@@ -96,6 +116,10 @@ async fn tasks(user: &User, own: Option<&Student>) -> laravel::Result<Vec<Task>>
                 href: "/bimbingan",
                 action: "Periksa KRS",
             });
+        }
+
+        if let Some(task) = attendance_task(&lecturer, today).await? {
+            tasks.push(task);
         }
 
         let grading = periods.iter().find(|period| {
@@ -166,4 +190,53 @@ async fn tasks(user: &User, own: Option<&Student>) -> laravel::Result<Vec<Task>>
     }
 
     Ok(tasks)
+}
+
+/// Presensi kelas hari ini selama kuliah berlangsung, atau pertemuan yang masih kurang setelah kuliah berakhir.
+async fn attendance_task(lecturer: &Lecturer, today: Date) -> laravel::Result<Option<Task>> {
+    let Some(period) = AcademicPeriod::running().await? else {
+        return Ok(None);
+    };
+    let taught = ClassLecturer::query()
+        .filter(ClassLecturer::lecturer_id.eq(lecturer.id))
+        .select_column(ClassLecturer::class_section_id);
+    let attended = ClassEnrollment::query()
+        .filter(ClassEnrollment::status.eq(EnrollmentStatus::Terdaftar))
+        .select_column(ClassEnrollment::class_section_id);
+    let sent = GradeSheet::query()
+        .filter(GradeSheet::status.ne(SheetStatus::Terbuka))
+        .select_column(GradeSheet::class_section_id);
+    let classes = ClassSection::loaded()
+        .filter(
+            ClassSection::academic_period_id.eq(period.id)
+                & ClassSection::id.is_in(taught)
+                & ClassSection::id.is_in(attended)
+                & ClassSection::id.is_not_in(sent),
+        )
+        .get()
+        .await?;
+    let meetings = CampusPolicy::current().await?.rules.meetings as i32;
+    let held = attendance::held(classes.iter().map(|class| class.id).collect()).await?;
+    let over = today > period.classes_end_on;
+    let waiting = classes
+        .iter()
+        .filter(|class| attendance::blocked(class, &period, SheetStatus::Terbuka, today).is_none())
+        .filter(|class| {
+            let (count, last) = held.get(&class.id).copied().unzip();
+            let due = over || attendance::next_date(class, &period, last).is_some_and(|date| date <= today);
+
+            count.unwrap_or(0) < meetings && due
+        })
+        .count();
+
+    Ok((waiting > 0).then(|| Task {
+        title: format!("Presensi {waiting} kelas belum lengkap"),
+        note: if over {
+            format!("Kuliah sudah berakhir, tetapi belum {meetings} pertemuan. Lengkapi sebelum mengirim nilai.")
+        } else {
+            "Ada pertemuan terjadwal yang belum dicatat.".into()
+        },
+        href: "/presensi",
+        action: "Catat presensi",
+    }))
 }

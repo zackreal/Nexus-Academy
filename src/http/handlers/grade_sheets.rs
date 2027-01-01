@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::academics::CampusRules;
+use crate::academics::attendance::{self, Course as Progress, Summary};
 use crate::academics::grading::{self, DEFAULT_COMPONENTS, MAX_SCORE, final_score, teaching_position};
 use crate::access::{self, Permission};
 use crate::models::{
@@ -151,6 +152,7 @@ struct Row {
     nim: String,
     name: String,
     scores: Vec<Option<i32>>,
+    attendance: Summary,
     grade: Option<FinalGrade>,
     correcting: bool,
 }
@@ -213,6 +215,15 @@ async fn rows(class_id: i64, components: &[AssessmentComponent]) -> laravel::Res
         .into_iter()
         .map(|grade| (grade.student_id, grade))
         .collect();
+    let class = ClassSection::find_or_fail(class_id).await?;
+    let period = AcademicPeriod::find_or_fail(class.academic_period_id).await?;
+    let rules = CampusPolicy::current().await?.rules;
+    let held = attendance::held(vec![class_id])
+        .await?
+        .get(&class_id)
+        .map_or(0, |(count, _)| *count);
+    let progress = Progress::new(&rules, &period, held, Institution::today().await?);
+    let tallies = attendance::tallies(vec![class_id], None).await?;
     let correcting: Vec<i64> = GradeCorrection::query()
         .filter(
             GradeCorrection::status.eq(CorrectionStatus::Menunggu)
@@ -234,6 +245,10 @@ async fn rows(class_id: i64, components: &[AssessmentComponent]) -> laravel::Res
                     .iter()
                     .map(|part| scores.get(&(row.id, part.id)).copied())
                     .collect(),
+                attendance: progress.summary(
+                    &rules,
+                    tallies.get(&(class_id, row.student_id)).copied().unwrap_or_default(),
+                ),
                 correcting: grade.as_ref().is_some_and(|grade| correcting.contains(&grade.id)),
                 grade,
             }

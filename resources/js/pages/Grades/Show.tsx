@@ -1,11 +1,13 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { ActionDialog, ComponentsDialog, CorrectionDialog, type SheetAction } from '@/components/GradeDialogs';
+import { Icon } from '@/components/Icon';
 import { SheetBadge } from '@/components/PlanBadge';
 import { Badge, Button, Card, Empty, Notice, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { classCode, dateRange, lecturerNames, parseScore, periodName, score } from '@/lib/format';
 import { finalScore, letterFor, type GradeRow, type GradeSheetProps } from '@/lib/grading';
+import { useUnsavedWarning } from '@/lib/unsaved';
 import type { GradeStep } from '@/types';
 
 type Edits = Record<string, string>;
@@ -35,7 +37,7 @@ export default function GradesShow() {
     const invalid = current.flatMap(({ values }) => values).filter((value) => value === undefined).length;
     const missing = rows.length - totals.length;
 
-    useUnsavedWarning(dirty > 0);
+    useUnsavedWarning(dirty > 0, 'Nilai yang belum disimpan akan hilang. Tetap pindah halaman?');
 
     const write = (changes: [GradeRow, number, string][]) =>
         setEdits((before) => {
@@ -160,27 +162,6 @@ export default function GradesShow() {
 
 GradesShow.layout = AppLayout;
 
-function useUnsavedWarning(active: boolean) {
-    useEffect(() => {
-        if (!active) return;
-
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener('beforeunload', warn);
-        const stop = router.on(
-            'before',
-            ({ detail: { visit } }) =>
-                visit.method !== 'get' ||
-                visit.prefetch ||
-                window.confirm('Nilai yang belum disimpan akan hilang. Tetap pindah halaman?'),
-        );
-
-        return () => {
-            window.removeEventListener('beforeunload', warn);
-            stop();
-        };
-    }, [active]);
-}
-
 function Actions({ dirty, onOpen }: { dirty: boolean; onOpen: (panel: SheetAction) => void }) {
     const { status, canSubmit, canReview, submissionOpen, blocked, rows } = usePage<GradeSheetProps>().props;
 
@@ -254,6 +235,7 @@ function Sheet({ current, edits, onWrite, onCorrect }: SheetProps) {
                             NIM
                         </th>
                         <th scope="col">Mahasiswa</th>
+                        <th scope="col">Kehadiran</th>
                         {components.map((part) => (
                             <th scope="col" key={part.name}>
                                 {part.name}
@@ -273,6 +255,15 @@ function Sheet({ current, edits, onWrite, onCorrect }: SheetProps) {
                         <tr key={row.enrollment_id}>
                             <td className="redup hanya-d">{row.nim}</td>
                             <td>{row.name}</td>
+                            <td className={row.attendance.standing === 'kurang' ? 'kurang-hadir' : undefined}>
+                                {row.attendance.percent === null ? '-' : `${row.attendance.percent}%`}
+                                {row.attendance.standing === 'kurang' && (
+                                    <>
+                                        <Icon name="awas" size={14} />
+                                        <span className="sr">, di bawah batas minimal</span>
+                                    </>
+                                )}
+                            </td>
                             {components.map((part, index) =>
                                 canFill ? (
                                     <td key={part.name} className={cellClass(values[index])}>

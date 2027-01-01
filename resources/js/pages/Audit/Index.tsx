@@ -50,6 +50,7 @@ export default function AuditIndex() {
                                 ['kelas', 'Kelas dan jadwal'],
                                 ['krs', 'KRS'],
                                 ['biaya', 'Pembayaran'],
+                                ['presensi', 'Presensi'],
                                 ['nilai', 'Nilai'],
                             ]}
                         />
@@ -121,6 +122,9 @@ const actions: Record<string, string> = {
     'krs.kembalikan': 'KRS dikembalikan',
     'biaya.catat': 'Pembayaran dicatat',
     'biaya.hapus': 'Catatan pembayaran dihapus',
+    'presensi.catat': 'Presensi dicatat',
+    'presensi.koreksi': 'Presensi dikoreksi',
+    'presensi.hapus': 'Pertemuan dihapus',
     'nilai.kirim': 'Nilai dikirim ke prodi',
     'nilai.kembalikan': 'Nilai dikembalikan ke dosen',
     'nilai.kunci': 'Nilai dikunci',

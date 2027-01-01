@@ -1,4 +1,5 @@
 mod access;
+mod attendance;
 mod audit_log;
 mod campus_policy;
 mod class;
@@ -10,6 +11,7 @@ mod study_plan;
 mod user;
 
 pub use access::{Role, RoleAssignment, RolePermission, RoleScope};
+pub use attendance::{AttendanceCorrection, AttendanceRecord, AttendanceStatus, ClassSession};
 pub use audit_log::AuditLog;
 pub use campus_policy::CampusPolicy;
 pub use class::{

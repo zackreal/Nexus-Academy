@@ -437,3 +437,154 @@ fieldset.tumpukan > legend {
     position: absolute;
     inset: -8px 0;
 }
+
+.pertemuan-isi {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 16px;
+    padding: 0 var(--tepi) 20px;
+}
+
+.pertemuan-isi > .field:nth-child(3) {
+    grid-column: 1 / -1;
+}
+
+.pilih-pertemuan {
+    max-width: 340px;
+}
+
+.hitung {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 var(--tepi) 16px;
+}
+
+.peserta li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    min-height: 60px;
+    padding: 8px var(--tepi);
+    border-top: 1px solid var(--border);
+}
+
+.simpan-bawah {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding-right: var(--tepi);
+    background: var(--surface);
+}
+
+.simpan-bawah > div {
+    gap: 12px;
+    margin-left: auto;
+}
+
+.hadir button {
+    height: 44px;
+}
+
+.rekap .pert {
+    min-width: 424px;
+    gap: 3px;
+}
+
+.rekap .pert span {
+    height: 26px;
+    border-radius: 7px;
+}
+
+.rekap .badge + small {
+    margin-top: 4px;
+}
+
+.hadir-mk {
+    display: grid;
+    gap: 16px;
+}
+
+.hadir-mk > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.hadir-mk h2 {
+    font-size: 1.0625rem;
+}
+
+.hadir-mk .angka {
+    margin-right: 4px;
+    font-size: 1.5rem;
+}
+
+.hadir-mk summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+@media (max-width: 700px) {
+    .pertemuan-isi {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pilih-pertemuan {
+        max-width: none;
+    }
+
+    .rekap .pert {
+        min-width: 0;
+    }
+
+    .rekap .sel-pert {
+        display: block;
+    }
+
+    .rekap .sel-pert::before {
+        display: block;
+        margin-bottom: 8px;
+    }
+}
+
+.kurang-hadir {
+    color: var(--danger);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.kurang-hadir .ic {
+    display: inline;
+    margin-left: 4px;
+    vertical-align: -2px;
+}
+
+.hadir-mk details:not([open]) {
+    margin-bottom: -12px;
+}
+
+.saring.antara .field {
+    flex-basis: 260px;
+}
+
+/* Di HP nama dan pilihan kehadiran sebaris, supaya kelas besar tidak perlu digulir dua kali lebih panjang. */
+@media (max-width: 700px) {
+    .peserta .ava {
+        display: none;
+    }
+
+    .peserta .orang {
+        flex: 1 1 120px;
+        min-width: 0;
+    }
+}

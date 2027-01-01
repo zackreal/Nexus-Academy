@@ -215,6 +215,12 @@ function CampusRulesForm({ policy, feeTerm, canManage }: Pick<Props, 'policy' | 
                             onChange={(fee_required_for_plan) => change({ fee_required_for_plan })}
                         />
                         <Switch
+                            label="Izin dan sakit dihitung sebagai hadir"
+                            checked={rules.excused_counts}
+                            disabled={!canManage}
+                            onChange={(excused_counts) => change({ excused_counts })}
+                        />
+                        <Switch
                             label="Boleh mengulang mata kuliah yang sudah lulus"
                             checked={rules.retake_passed}
                             disabled={!canManage}

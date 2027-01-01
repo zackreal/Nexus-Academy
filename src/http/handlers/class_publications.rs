@@ -8,7 +8,7 @@ use serde_json::json;
 use super::class_sections::{authorize, open_period, reload, title};
 use crate::access::{self, Permission};
 use crate::audit::Entry;
-use crate::models::{ClassEnrollment, ClassSection, ClassStatus, User};
+use crate::models::{ClassEnrollment, ClassSection, ClassSession, ClassStatus, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -83,6 +83,13 @@ pub async fn destroy(user: Authenticated<User>, class_section: ClassSection) -> 
             .await?
         {
             invalid!(class => "Kelas ini sudah dipilih mahasiswa di KRS, jadi tidak bisa ditarik.");
+        }
+        if ClassSession::query()
+            .filter(ClassSession::class_section_id.eq(class.id))
+            .exists()
+            .await?
+        {
+            invalid!(class => "Presensi kelas ini sudah dicatat, jadi tidak bisa ditarik.");
         }
 
         update!(class {

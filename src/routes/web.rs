@@ -4,12 +4,12 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::{
-    academic_periods, academic_policy, advisees, assessment_components, audit_logs, class_offerings,
+    academic_periods, academic_policy, advisees, assessment_components, audit_logs, class_attendance, class_offerings,
     class_publications, class_sections, courses, curricula, curriculum_courses, curriculum_publications, dashboard,
     fee_clearances, grade_corrections, grade_locks, grade_sheets, grade_submissions, institution,
     password_confirmation, period_transitions, plan_decisions, plan_monitoring, rooms, schedule_checks, schedules,
-    security, sessions, students, study_plan_changes, study_plan_submissions, study_plans, study_results,
-    teaching_schedule, two_factor_challenge, user_deactivations, user_roles, users,
+    security, sessions, student_attendance, students, study_plan_changes, study_plan_submissions, study_plans,
+    study_results, teaching_schedule, two_factor_challenge, user_deactivations, user_roles, users,
 };
 use crate::http::middleware::{ensure_active, ensure_two_factor};
 
@@ -93,6 +93,13 @@ pub fn routes(route: &mut Router) {
             route.get("/pembayaran", fee_clearances::index);
             route.post("/pembayaran", fee_clearances::store);
             route.delete("/pembayaran/{academic_period}/{student}", fee_clearances::destroy);
+            route.get("/presensi", class_attendance::index);
+            route.get("/rekap-presensi", class_attendance::report);
+            route.get("/presensi/{class_section}", class_attendance::show);
+            route.post("/presensi/{class_section}", class_attendance::store);
+            route.put("/presensi/{class_section}/{class_session}", class_attendance::update);
+            route.delete("/presensi/{class_section}/{class_session}", class_attendance::destroy);
+            route.get("/kehadiran", student_attendance::show);
             route.get("/nilai", grade_sheets::index);
             route.get("/pemeriksaan-nilai", grade_sheets::review);
             route.get("/nilai/{class_section}", grade_sheets::show);

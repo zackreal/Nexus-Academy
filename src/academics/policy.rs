@@ -70,6 +70,9 @@ pub struct CampusRules {
     /// Boleh mengambil lagi mata kuliah yang sudah lulus untuk memperbaiki nilai.
     #[serde(default)]
     pub retake_passed: bool,
+    /// Izin dan sakit ikut dihitung sebagai hadir untuk syarat ujian.
+    #[serde(default)]
+    pub excused_counts: bool,
 }
 
 impl CampusRules {
@@ -86,6 +89,7 @@ impl CampusRules {
             grade_scale: example_scale(),
             passing_points: example_passing_points(),
             retake_passed: false,
+            excused_counts: false,
         }
     }
 

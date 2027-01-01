@@ -17,13 +17,14 @@ Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, 
 - Jadwal mengajar untuk dosen, serta kurikulum dan kelas yang dibuka untuk mahasiswa.
 - KRS: pilih kelas dengan pemeriksaan bentrok, prasyarat, kursi, dan batas SKS; pengajuan ke Dosen PA; pengembalian dengan catatan; dan perubahan KRS yang sudah disetujui. Kursi dipesan saat KRS diajukan.
 - Pencatatan pembayaran atau keringanan sebagai syarat pengajuan KRS, dan pemantauan KRS untuk prodi.
+- Presensi per pertemuan: pencatatan oleh dosen pengampu, koreksi dengan alasan dan riwayat, rekap untuk prodi, serta peringatan saat kehadiran mendekati atau di bawah batas minimal.
 - Nilai: komponen dan bobot per kelas, lembar nilai yang bisa ditempel dari Excel, pengiriman ke prodi, penguncian, dan koreksi yang diputuskan Admin Akademik.
 - Hasil studi: KHS per semester, IPS, IPK, dan SKS lulus.
 - Catatan audit yang tidak bisa diubah atau dihapus, dijaga langsung di database.
 
 ## Yang belum ada
 
-- Presensi, termasuk syarat kehadiran untuk ikut ujian.
+- Larangan ikut ujian otomatis karena kehadiran. Yang di bawah batas baru ditandai di rekap dan lembar nilai.
 - Keberatan nilai dari mahasiswa, transkrip resmi, dan kelulusan.
 - Membuat pengguna baru dan mengubah status mahasiswa lewat halaman.
 - Atur ulang kata sandi lewat email.
@@ -81,12 +82,12 @@ Akun ini hanya dibuat saat `APP_ENV=local`. Kata sandi semuanya `contoh-nexus-20
 
 Selain mahasiswa, semua peran wajib memasang aplikasi autentikator saat pertama masuk. Untuk mencoba tanpa itu di komputer sendiri, isi `LOCAL_SKIP_TWO_FACTOR=true` di `.env`. Pengaturan ini diabaikan di luar lingkungan lokal.
 
-### Mencoba KRS dan nilai
+### Mencoba KRS, presensi, dan nilai
 
 Data contoh dibuat untuk tanggal 28 Desember 2026 sampai 29 Januari 2027, saat KRS Genap 2026/2027 dan pengisian nilai Ganjil 2026/2027 sama-sama dibuka. Di luar tanggal itu, ubah jadwalnya di Periode akademik.
 
 1. Masuk sebagai mahasiswa, pilih kelas di KRS, lalu ajukan.
-2. Masuk sebagai dosen, setujui atau kembalikan di Mahasiswa bimbingan. Lengkapi nilai Interaksi Manusia dan Komputer di Nilai kelas, lalu kirim ke prodi.
+2. Masuk sebagai dosen, setujui atau kembalikan di Mahasiswa bimbingan. Catat pertemuan 15 Interaksi Manusia dan Komputer di Presensi, lalu lengkapi nilai kelas yang sama di Nilai kelas dan kirim ke prodi. Setelah dikirim, presensinya ikut terkunci.
 3. Masuk sebagai Operator Prodi, kunci nilainya di Pemeriksaan nilai.
 4. Masuk sebagai Admin Akademik, putuskan permintaan di Koreksi nilai.
 
@@ -107,7 +108,7 @@ Tes memerlukan PostgreSQL yang berjalan. Hak `CREATEDB` di langkah 1 dipakai unt
 - Aturan nasional ada di `src/academics/national.rs`, mengikuti Permendiktisaintek Nomor 39 Tahun 2025 yang diubah dengan Nomor 10 Tahun 2026.
 - Kebijakan kampus ada di `src/academics/policy.rs` dan diubah lewat halaman Kebijakan akademik. Angka awalnya hanya contoh sampai kampus menetapkan peraturannya.
 - Pemeriksaan kurikulum ada di `src/academics/curriculum.rs`, dan pencarian bentrok serta slot kosong di `src/academics/timetable.rs`. Jam selesai kelas diisi otomatis dengan 50 menit per SKS, tetapi bisa diubah.
-- Syarat KRS ada di `src/academics/study_plan.rs`, perhitungan nilai di `src/academics/grading.rs`, serta IPS dan IPK di `src/academics/results.rs`. Skala nilai dan nilai lulus termasuk kebijakan kampus.
+- Syarat KRS ada di `src/academics/study_plan.rs`, batas kehadiran di `src/academics/attendance.rs`, perhitungan nilai di `src/academics/grading.rs`, serta IPS dan IPK di `src/academics/results.rs`. Skala nilai dan nilai lulus termasuk kebijakan kampus.
 - IPS dan IPK disimpan dalam perseratus: 300 berarti 3,00.
 
 ## Risiko yang perlu diketahui

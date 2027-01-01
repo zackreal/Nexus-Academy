@@ -1,3 +1,4 @@
+pub mod attendance;
 pub mod curriculum;
 pub mod grading;
 pub mod national;

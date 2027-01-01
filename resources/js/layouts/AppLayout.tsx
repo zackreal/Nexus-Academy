@@ -28,6 +28,7 @@ const menu: { group: string; items: MenuItem[] }[] = [
         group: 'Akademik',
         items: [
             { href: '/krs', text: 'KRS', icon: 'setuju', persona: 'mahasiswa' },
+            { href: '/kehadiran', text: 'Kehadiran', icon: 'hadir', persona: 'mahasiswa' },
             { href: '/hasil-studi', text: 'Hasil studi', icon: 'laporan', persona: 'mahasiswa' },
             { href: '/bimbingan', text: 'Mahasiswa bimbingan', icon: 'dosen', persona: 'dosen' },
             { href: '/mahasiswa', text: 'Mahasiswa', icon: 'mhs', permission: 'mahasiswa.lihat' },
@@ -51,9 +52,11 @@ const menu: { group: string; items: MenuItem[] }[] = [
             { href: '/jadwal', text: 'Jadwal mingguan', icon: 'jadwal', permission: 'kelas.lihat' },
             { href: '/ruang', text: 'Ruang', icon: 'ruang', permission: 'kelas.lihat' },
             { href: '/jadwal-mengajar', text: 'Jadwal mengajar', icon: 'jadwal', persona: 'dosen' },
+            { href: '/presensi', text: 'Presensi', icon: 'hadir', persona: 'dosen' },
             { href: '/nilai', text: 'Nilai kelas', icon: 'ubah', persona: 'dosen' },
             { href: '/pemantauan-krs', text: 'Pemantauan KRS', icon: 'setuju', permission: 'krs.pantau' },
             { href: '/pembayaran', text: 'Pembayaran', icon: 'cek', permission: 'biaya.kelola' },
+            { href: '/rekap-presensi', text: 'Rekap presensi', icon: 'hadir', permission: 'kelas.lihat' },
             { href: '/pemeriksaan-nilai', text: 'Pemeriksaan nilai', icon: 'laporan', permission: 'nilai.kunci' },
             { href: '/koreksi-nilai', text: 'Koreksi nilai', icon: 'balik', permission: 'nilai.koreksi' },
         ],
@@ -72,9 +75,13 @@ const menu: { group: string; items: MenuItem[] }[] = [
 const items = menu.flatMap(({ items }) => items);
 const matches = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 
-/** Lembar nilai dibuka dari dua daftar. Pemeriksa yang bukan dosen datang dari daftar pemeriksaan. */
-const activePath = (path: string, auth: SharedProps['auth']) =>
-    matches(path, '/nilai') && !auth?.personas.includes('dosen') ? '/pemeriksaan-nilai' : path;
+/** Lembar nilai dan presensi dibuka dari dua daftar. Yang bukan dosen datang dari daftar milik program studi. */
+function activePath(path: string, auth: SharedProps['auth']) {
+    if (auth?.personas.includes('dosen')) return path;
+    if (matches(path, '/nilai')) return '/pemeriksaan-nilai';
+
+    return matches(path, '/presensi') ? '/rekap-presensi' : path;
+}
 
 interface PageProps extends SharedProps {
     student?: { name: string };

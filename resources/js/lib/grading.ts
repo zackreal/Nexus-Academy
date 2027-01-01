@@ -1,3 +1,4 @@
+import type { AttendanceSummary } from '@/lib/attendance';
 import type { AcademicPeriod, ClassSection, GradeStep, SharedProps, SheetStatus } from '@/types';
 
 export interface GradeComponent {
@@ -11,6 +12,7 @@ export interface GradeRow {
     nim: string;
     name: string;
     scores: (number | null)[];
+    attendance: AttendanceSummary;
     grade: { score: number; letter: string; points: number } | null;
     correcting: boolean;
 }

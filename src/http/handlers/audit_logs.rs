@@ -22,7 +22,8 @@ pub struct Filters {
         "kelas",
         "krs",
         "biaya",
-        "nilai"
+        "nilai",
+        "presensi"
     ]))]
     jenis: Option<String>,
 }

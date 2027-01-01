@@ -91,6 +91,7 @@ export interface CampusRules {
     grade_scale: GradeStep[];
     passing_points: number;
     retake_passed: boolean;
+    excused_counts: boolean;
 }
 
 export type Term = 'ganjil' | 'genap' | 'antara';
