@@ -27,6 +27,11 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Published curricula never change; copy them into a new draft. Prerequisites must sit in an earlier semester, which also rules out cycles.
 - Study plan changes lock in one order: academic period (shared), student row, then class rows by id. Class edits take the period lock exclusively, so the two never interleave.
 - `class_enrollments` holds seats and participants; `study_plan_items` is only the student's selection. An approved plan keeps its seats until its replacement is approved.
+- Submitting a plan secures seats class by class (`study_plan_submissions::secure`). If a class is full and its backup does not fit, the plan stays a draft but keeps the seats it got; it becomes `Diajukan` only when every class has one. A draft can therefore hold `Dipesan` seats, and removing the class releases them.
+- Routes that change grades or access sit behind `confirm_identity`, which answers with a `confirmation` error instead of redirecting. `ConfirmIdentity.tsx` asks for the password in place and replays the request, so unsaved input survives. In tests, add `.password_confirmed()`.
+- Study plan writes go through `limit_plan_changes` (30 a minute per account).
+- Lecturers fill grades from the first day of classes, so coursework can be entered as it happens, until the grading window ends. Sending is limited to the grading window. Every saved change is audited.
+- Cross-origin access is closed in `src/config/cors.rs`. Open exact paths and origins only when a real API needs them.
 - Attendance is open only while the class's grade sheet is `Terbuka`. Recording, correcting, and deleting all lock the class row first. Changing a saved meeting always needs a reason, and only the last meeting can be deleted so numbers stay gapless.
 - `attendance_records` point to the student, not the enrollment, so history survives study plan changes. Recaps count current participants only, from `attendance::tallies`.
 - `final_grades` changes only when a program locks a class or a correction is approved. Lecturers never write it directly.

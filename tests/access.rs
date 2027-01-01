@@ -207,6 +207,7 @@ async fn nobody_can_promote_themselves(app: Application) -> laravel::Result<()> 
 
     app.post(format!("/pengguna/{}/peran", user.id))
         .acting_as(&user)
+        .password_confirmed()
         .form([("role_id", role.to_string())])
         .await
         .assert_forbidden();
@@ -226,6 +227,7 @@ async fn granting_and_revoking_a_role_is_audited(app: Application) -> laravel::R
 
     app.post(&path)
         .acting_as(&admin)
+        .password_confirmed()
         .form([("role_id", role.to_string())])
         .await
         .assert_invalid(&["study_program_id"]);
@@ -236,11 +238,13 @@ async fn granting_and_revoking_a_role_is_audited(app: Application) -> laravel::R
     ];
     app.post(&path)
         .acting_as(&admin)
+        .password_confirmed()
         .form(form.clone())
         .await
         .assert_valid(&["role_id"]);
     app.post(&path)
         .acting_as(&admin)
+        .password_confirmed()
         .form(form)
         .await
         .assert_invalid(&["role_id"]);
@@ -256,6 +260,7 @@ async fn granting_and_revoking_a_role_is_audited(app: Application) -> laravel::R
         .await?;
     app.delete(format!("{path}/{}", assignment.id))
         .acting_as(&admin)
+        .password_confirmed()
         .await
         .assert_redirect();
     app.assert_model_missing(&assignment).await;
@@ -279,17 +284,26 @@ async fn the_last_super_admin_is_protected(app: Application) -> laravel::Result<
     let own = grant(&admin, "super_admin", None, None).await?;
     let path = format!("/pengguna/{}/peran/{}", admin.id, own.id);
 
-    app.delete(&path).acting_as(&admin).await.assert_invalid(&["account"]);
+    app.delete(&path)
+        .acting_as(&admin)
+        .password_confirmed()
+        .await
+        .assert_invalid(&["account"]);
     app.assert_model_exists(&own).await;
 
     app.post(format!("/pengguna/{}/nonaktif", admin.id))
         .acting_as(&admin)
+        .password_confirmed()
         .form([("reason", "Mencoba menutup akun sendiri")])
         .await
         .assert_invalid(&["account"]);
 
     account("super_admin").await?;
-    app.delete(&path).acting_as(&admin).await.assert_redirect();
+    app.delete(&path)
+        .acting_as(&admin)
+        .password_confirmed()
+        .await
+        .assert_redirect();
     app.assert_model_missing(&own).await;
 
     Ok(())

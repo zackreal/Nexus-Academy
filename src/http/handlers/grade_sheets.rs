@@ -12,6 +12,7 @@ use crate::academics::CampusRules;
 use crate::academics::attendance::{self, Course as Progress, Summary};
 use crate::academics::grading::{self, DEFAULT_COMPONENTS, MAX_SCORE, final_score, teaching_position};
 use crate::access::{self, Permission};
+use crate::audit::Entry;
 use crate::models::{
     AcademicPeriod, AssessmentComponent, AssessmentScore, CampusPolicy, ClassEnrollment, ClassLecturer, ClassSection,
     ClassStatus, CorrectionStatus, EnrollmentStatus, FinalGrade, GradeCorrection, GradeSheet, Institution, Lecturer,
@@ -291,15 +292,38 @@ pub async fn update(
         open_sheet(&class_section).await?;
         let components = ensure_components(class_section.id).await?;
         let participants = grading::participants(class_section.id).await?;
+        let saved: HashMap<(i64, i64), i32> = AssessmentScore::query()
+            .filter(
+                AssessmentScore::class_enrollment_id.is_in(participants.iter().map(|row| row.id).collect::<Vec<_>>()),
+            )
+            .get()
+            .await?
+            .iter()
+            .map(|score| ((score.class_enrollment_id, score.assessment_component_id), score.score))
+            .collect();
         let mut kept = Vec::new();
+        let (mut before, mut after) = (Vec::new(), Vec::new());
 
         for cell in &form.scores {
             let Some(component) = components.get(cell.component) else {
                 invalid!(scores => "Susunan komponen nilai baru saja berubah. Muat ulang halaman.");
             };
-            if !participants.iter().any(|row| row.id == cell.enrollment_id) {
+            let Some(participant) = participants.iter().find(|row| row.id == cell.enrollment_id) else {
                 invalid!(scores => "Daftar peserta kelas baru saja berubah. Muat ulang halaman.");
+            };
+            let old = saved.get(&(cell.enrollment_id, component.id)).copied();
+            if old == cell.score {
+                continue;
             }
+            let describe = |score: Option<i32>| {
+                json!({
+                    "nim": participant.student.nim,
+                    "komponen": component.name,
+                    "nilai": score.map_or(json!("kosong"), |score| json!(f64::from(score) / 100.0)),
+                })
+            };
+            before.push(describe(old));
+            after.push(describe(cell.score));
 
             match cell.score {
                 Some(score) => kept.push(row!(AssessmentScore {
@@ -328,6 +352,18 @@ pub async fn update(
                 ],
                 [AssessmentScore::score],
             )
+            .await?;
+        }
+        if !after.is_empty() {
+            Entry::new(
+                &user,
+                "nilai.isi",
+                "nilai",
+                class_section.id,
+                title(&class_section).await?,
+            )
+            .change(json!(before), json!(after))
+            .record()
             .await?;
         }
 
@@ -381,6 +417,8 @@ fn fillable(period: &AcademicPeriod, today: laravel::time::civil::Date) -> Optio
         Some("Periode ini sudah selesai.")
     } else if period.status == PeriodStatus::Persiapan || today < period.classes_start_on {
         Some("Nilai bisa diisi setelah perkuliahan dimulai.")
+    } else if today > period.grading_ends_on {
+        Some("Masa pengisian nilai sudah berakhir. Hubungi Biro Akademik bila nilainya perlu diubah.")
     } else {
         None
     }

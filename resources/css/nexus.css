@@ -2212,9 +2212,17 @@ button.blok:hover {
     text-underline-offset: 3px;
     font-weight: 600;
 }
-.kls > .btn {
+.kls > :is(.btn, .kls-a) {
     justify-self: end;
     width: 100%;
+}
+.kls-a {
+    display: grid;
+    gap: 4px;
+}
+.kls-a [aria-pressed='true'] {
+    background: var(--l-biru);
+    color: var(--t-biru);
 }
 .simpan {
     display: inline-flex;
@@ -3379,7 +3387,7 @@ details p {
     .kls .alasan {
         grid-column: 2 / -1;
     }
-    .kls > .btn {
+    .kls > :is(.btn, .kls-a) {
         grid-column: 3;
         grid-row: 1 / 3;
         width: auto;
@@ -3504,7 +3512,7 @@ details p {
     .kls {
         grid-template-columns: 36px minmax(0, 1fr);
     }
-    .kls > .btn {
+    .kls > :is(.btn, .kls-a) {
         grid-column: 2;
         grid-row: auto;
         width: 100%;

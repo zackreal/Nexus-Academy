@@ -67,6 +67,8 @@ pub struct StudyPlanItem {
     pub id: i64,
     pub study_plan_id: i64,
     pub class_section_id: i64,
+    /// Kelas lain dari mata kuliah yang sama, dipakai bila kelas pilihan penuh saat diajukan.
+    pub backup_class_section_id: Option<i64>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

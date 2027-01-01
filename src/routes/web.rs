@@ -11,7 +11,7 @@ use crate::http::handlers::{
     security, sessions, student_attendance, students, study_plan_changes, study_plan_submissions, study_plans,
     study_results, teaching_schedule, two_factor_challenge, user_deactivations, user_roles, users,
 };
-use crate::http::middleware::{ensure_active, ensure_two_factor};
+use crate::http::middleware::{confirm_identity, ensure_active, ensure_two_factor, limit_plan_changes};
 
 pub fn routes(route: &mut Router) {
     route.get("/", async || Redirect::to("/beranda"));
@@ -29,6 +29,7 @@ pub fn routes(route: &mut Router) {
         route
             .post("/konfirmasi-sandi", password_confirmation::store)
             .middleware(Throttle::per_minute(5));
+        route.put("/konfirmasi-sandi", password_confirmation::update);
 
         route.middleware(RequirePassword::within(30.minutes())).group(|route| {
             route.get("/keamanan", security::show);
@@ -81,11 +82,13 @@ pub fn routes(route: &mut Router) {
             route.get("/jadwal-mengajar", teaching_schedule::show);
             route.get("/penawaran-kelas", class_offerings::index);
             route.get("/krs", study_plans::show);
-            route.put("/krs/{academic_period}", study_plans::update);
-            route.post("/krs/{academic_period}/pengajuan", study_plan_submissions::store);
-            route.delete("/krs/{academic_period}/pengajuan", study_plan_submissions::destroy);
-            route.post("/krs/{academic_period}/perubahan", study_plan_changes::store);
-            route.delete("/krs/{academic_period}/perubahan", study_plan_changes::destroy);
+            route.middleware(limit_plan_changes).group(|route| {
+                route.put("/krs/{academic_period}", study_plans::update);
+                route.post("/krs/{academic_period}/pengajuan", study_plan_submissions::store);
+                route.delete("/krs/{academic_period}/pengajuan", study_plan_submissions::destroy);
+                route.post("/krs/{academic_period}/perubahan", study_plan_changes::store);
+                route.delete("/krs/{academic_period}/perubahan", study_plan_changes::destroy);
+            });
             route.get("/bimbingan", advisees::index);
             route.get("/bimbingan/{study_plan}", advisees::show);
             route.post("/bimbingan/{study_plan}/keputusan", plan_decisions::store);
@@ -103,24 +106,28 @@ pub fn routes(route: &mut Router) {
             route.get("/nilai", grade_sheets::index);
             route.get("/pemeriksaan-nilai", grade_sheets::review);
             route.get("/nilai/{class_section}", grade_sheets::show);
-            route.put("/nilai/{class_section}", grade_sheets::update);
-            route.put("/nilai/{class_section}/komponen", assessment_components::update);
-            route.post("/nilai/{class_section}/pengiriman", grade_submissions::store);
-            route.delete("/nilai/{class_section}/pengiriman", grade_submissions::destroy);
-            route.post("/nilai/{class_section}/kunci", grade_locks::store);
-            route.post("/nilai/{class_section}/koreksi", grade_corrections::store);
             route.get("/koreksi-nilai", grade_corrections::index);
-            route.put("/koreksi-nilai/{grade_correction}", grade_corrections::update);
             route.get("/hasil-studi", study_results::show);
             route.get("/institusi", institution::edit);
             route.put("/institusi", institution::update);
             route.get("/audit", audit_logs::index);
             route.get("/pengguna", users::index);
             route.get("/pengguna/{user}", users::show);
-            route.post("/pengguna/{user}/peran", user_roles::store);
-            route.delete("/pengguna/{user}/peran/{role_assignment}", user_roles::destroy);
-            route.post("/pengguna/{user}/nonaktif", user_deactivations::store);
-            route.delete("/pengguna/{user}/nonaktif", user_deactivations::destroy);
+
+            // Aksi berisiko: kata sandi diminta lagi bila belum dikonfirmasi dalam satu jam terakhir...
+            route.middleware(confirm_identity).group(|route| {
+                route.put("/nilai/{class_section}", grade_sheets::update);
+                route.put("/nilai/{class_section}/komponen", assessment_components::update);
+                route.post("/nilai/{class_section}/pengiriman", grade_submissions::store);
+                route.delete("/nilai/{class_section}/pengiriman", grade_submissions::destroy);
+                route.post("/nilai/{class_section}/kunci", grade_locks::store);
+                route.post("/nilai/{class_section}/koreksi", grade_corrections::store);
+                route.put("/koreksi-nilai/{grade_correction}", grade_corrections::update);
+                route.post("/pengguna/{user}/peran", user_roles::store);
+                route.delete("/pengguna/{user}/peran/{role_assignment}", user_roles::destroy);
+                route.post("/pengguna/{user}/nonaktif", user_deactivations::store);
+                route.delete("/pengguna/{user}/nonaktif", user_deactivations::destroy);
+            });
         });
     });
 

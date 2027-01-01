@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ConfirmIdentity } from '@/components/ConfirmIdentity';
 import { MobileMenu } from '@/components/Dialog';
 import { Icon, type IconName } from '@/components/Icon';
 import { Toast } from '@/components/Toast';
@@ -193,6 +194,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 </MobileMenu>
             )}
             <Toast />
+            <ConfirmIdentity />
         </>
     );
 }

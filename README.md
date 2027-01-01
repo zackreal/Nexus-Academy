@@ -15,11 +15,12 @@ Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, 
 - Mata kuliah dan kurikulum per angkatan, lengkap dengan peta prasyarat. Kurikulum yang sudah berlaku dikunci, dan perubahannya dibuat sebagai kurikulum baru.
 - Ruang, kelas, dan jadwal mingguan. Bentrok ruang dan dosen ditolak, slot kosong disarankan, dan hanya kelas yang lengkap yang bisa terbit.
 - Jadwal mengajar untuk dosen, serta kurikulum dan kelas yang dibuka untuk mahasiswa.
-- KRS: pilih kelas dengan pemeriksaan bentrok, prasyarat, kursi, dan batas SKS; pengajuan ke Dosen PA; pengembalian dengan catatan; dan perubahan KRS yang sudah disetujui. Kursi dipesan saat KRS diajukan.
+- KRS: pilih kelas dengan pemeriksaan bentrok, prasyarat, kursi, dan batas SKS; pengajuan ke Dosen PA; pengembalian dengan catatan; dan perubahan KRS yang sudah disetujui. Kursi dipesan saat KRS diajukan, dengan hasil per kelas: kelas yang penuh diganti kelas cadangan bila ada, dan tidak membatalkan kursi kelas lain.
 - Pencatatan pembayaran atau keringanan sebagai syarat pengajuan KRS, dan pemantauan KRS untuk prodi.
 - Presensi per pertemuan: pencatatan oleh dosen pengampu, koreksi dengan alasan dan riwayat, rekap untuk prodi, serta peringatan saat kehadiran mendekati atau di bawah batas minimal.
 - Nilai: komponen dan bobot per kelas, lembar nilai yang bisa ditempel dari Excel, pengiriman ke prodi, penguncian, dan koreksi yang diputuskan Admin Akademik.
 - Hasil studi: KHS per semester, IPS, IPK, dan SKS lulus.
+- Pengaman: kata sandi diminta lagi sebelum mengubah nilai atau hak akses, permintaan KRS dibatasi 30 per menit untuk setiap akun, dan paket diperiksa otomatis setiap minggu.
 - Catatan audit yang tidak bisa diubah atau dihapus, dijaga langsung di database.
 
 ## Yang belum ada
@@ -27,7 +28,8 @@ Sistem informasi akademik kampus. Dibangun dengan Laravel Rust, Inertia, React, 
 - Larangan ikut ujian otomatis karena kehadiran. Yang di bawah batas baru ditandai di rekap dan lembar nilai.
 - Keberatan nilai dari mahasiswa, transkrip resmi, dan kelulusan.
 - Membuat pengguna baru dan mengubah status mahasiswa lewat halaman.
-- Atur ulang kata sandi lewat email.
+- Atur ulang kata sandi lewat email, passkey, dan SSO.
+- Cadangan database otomatis, pemantauan, uji beban, dan uji penetrasi.
 - Pemberitahuan ke dosen dan mahasiswa, misalnya saat jadwal berubah atau KRS diputuskan.
 - Migrasi dari SIAKAD lama dan pelaporan PDDikti.
 

@@ -1,10 +1,12 @@
+use std::collections::HashMap;
+
 use laravel::db;
 use laravel::inertia;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
-use super::study_plans::{fill, find, held, open_plan, remember};
+use super::study_plans::{fill, find, held, open_plan, release, remember};
 use crate::models::{AcademicPeriod, PlanAction, PlanStatus, User};
 
 /// Membuka KRS yang sudah disetujui untuk diubah. Versi yang disetujui tetap berlaku sampai penggantinya disetujui.
@@ -33,8 +35,10 @@ pub async fn destroy(user: Authenticated<User>, academic_period: AcademicPeriod)
             Some(mut plan)
                 if plan.approved_at.is_some() && matches!(plan.status, PlanStatus::Draf | PlanStatus::Dikembalikan) =>
             {
+                // Kursi baru yang sempat didapat dilepas, sehingga yang tersisa hanya versi yang disetujui...
+                release(&plan).await?;
                 let approved: Vec<i64> = held(plan.id).await?.iter().map(|row| row.class_section_id).collect();
-                fill(&plan, &approved).await?;
+                fill(&plan, &approved, &HashMap::new()).await?;
                 update!(plan { status: PlanStatus::Disetujui, revision += 1 }).await?;
                 remember(&user, &plan, PlanAction::BatalUbah, None).await
             }

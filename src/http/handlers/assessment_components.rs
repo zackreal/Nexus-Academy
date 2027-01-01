@@ -3,9 +3,11 @@ use laravel::inertia;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde_json::json;
 
-use super::grade_sheets::open_sheet;
+use super::grade_sheets::{open_sheet, title};
 use crate::academics::grading::{components, teaching_position};
+use crate::audit::Entry;
 use crate::models::{AssessmentComponent, AssessmentScore, ClassSection, User};
 
 #[laravel::input]
@@ -76,6 +78,26 @@ pub async fn update(
                     .await?;
                 }
             }
+        }
+
+        let describe = |parts: &[AssessmentComponent]| {
+            parts
+                .iter()
+                .map(|part| json!({ "komponen": part.name, "bobot": part.weight }))
+                .collect::<Vec<_>>()
+        };
+        let (before, after) = (describe(&existing), describe(&components(class_section.id).await?));
+        if before != after {
+            Entry::new(
+                &user,
+                "nilai.ubah_komponen",
+                "nilai",
+                class_section.id,
+                title(&class_section).await?,
+            )
+            .change(json!(before), json!(after))
+            .record()
+            .await?;
         }
 
         Ok(())

@@ -43,6 +43,7 @@ pub async fn show(user: Authenticated<User>, Query(filters): Query<Filters>) -> 
         StudyPlan::first_where(StudyPlan::student_id.eq(student.id) & StudyPlan::academic_period_id.eq(period.id))
             .await?;
     let plan_id = plan.as_ref().map_or(0, |plan| plan.id);
+    let items = items(plan_id).await?;
     let classes = planner.offered().await?;
     let seats = ClassEnrollment::seats(classes.iter().map(|class| class.id).collect()).await?;
     let obstacles: HashMap<i64, String> = classes
@@ -65,7 +66,8 @@ pub async fn show(user: Authenticated<User>, Query(filters): Query<Filters>) -> 
             windowOpen => period.plans_open(today),
             upcoming => today < period.study_plan_starts_on,
             plan => plan,
-            chosen => chosen_ids(plan_id).await?,
+            chosen => items.iter().map(|item| item.class_section_id).collect::<Vec<_>>(),
+            backups => items.iter().filter_map(|item| item.backup_class_section_id).collect::<Vec<_>>(),
             held => held(plan_id).await?.iter().map(|row| json!({
                 "class_section_id": row.class_section_id,
                 "status": row.status,
@@ -94,9 +96,13 @@ pub struct Choice {
     #[serde(default)]
     #[validate(max_items(20), distinct, label = "kelas")]
     classes: Vec<i64>,
+    /// Paling banyak satu kelas cadangan untuk setiap mata kuliah yang dipilih.
+    #[serde(default)]
+    #[validate(max_items(20), distinct, label = "kelas cadangan")]
+    backups: Vec<i64>,
 }
 
-/// Menyimpan seluruh pilihan sebagai draf. Belum ada kursi yang dipesan di tahap ini.
+/// Menyimpan seluruh pilihan sebagai draf. Kursi yang sudah didapat dilepas bila kelasnya tidak dipilih lagi.
 pub async fn update(
     user: Authenticated<User>,
     academic_period: AcademicPeriod,
@@ -121,9 +127,18 @@ pub async fn update(
 
         let planner = planner(&student, &period).await?;
         let offered = planner.offered().await?;
-        ensure_valid(&planner, &offered, &form.classes)?;
+        let chosen = ensure_valid(&planner, &offered, &form.classes)?;
+        let backups = pair_backups(&chosen, &offered, &form.backups)?;
 
-        fill(&plan, &form.classes).await?;
+        fill(&plan, &form.classes, &backups).await?;
+        ClassEnrollment::query()
+            .filter(
+                ClassEnrollment::study_plan_id.eq(plan.id)
+                    & ClassEnrollment::status.eq(EnrollmentStatus::Dipesan)
+                    & !ClassEnrollment::class_section_id.is_in(form.classes.clone()),
+            )
+            .delete()
+            .await?;
         update!(plan { revision += 1 }).await?;
 
         Ok(())
@@ -206,12 +221,39 @@ pub fn ensure_valid<'a>(
     Ok(chosen)
 }
 
-pub async fn chosen_ids(plan_id: i64) -> laravel::Result<Vec<i64>> {
+/// Memasangkan setiap kelas pilihan dengan cadangannya. Cadangan harus kelas lain dari mata kuliah yang sama.
+fn pair_backups(
+    chosen: &[&ClassSection],
+    offered: &[ClassSection],
+    backups: &[i64],
+) -> laravel::Result<HashMap<i64, i64>> {
+    let mut pairs = HashMap::new();
+
+    for id in backups {
+        let class = offered
+            .iter()
+            .find(|backup| backup.id == *id)
+            .and_then(|backup| chosen.iter().find(|class| class.course_id == backup.course_id));
+
+        match class {
+            Some(class) if class.id != *id && pairs.insert(class.id, *id).is_none() => {}
+            _ => invalid!(plan => "Kelas cadangan tidak cocok dengan kelas pilihan. Muat ulang halaman."),
+        }
+    }
+
+    Ok(pairs)
+}
+
+pub async fn items(plan_id: i64) -> laravel::Result<Vec<StudyPlanItem>> {
     StudyPlanItem::query()
         .filter(StudyPlanItem::study_plan_id.eq(plan_id))
         .order_by(StudyPlanItem::id)
-        .pluck(StudyPlanItem::class_section_id)
+        .get()
         .await
+}
+
+pub async fn chosen_ids(plan_id: i64) -> laravel::Result<Vec<i64>> {
+    Ok(items(plan_id).await?.iter().map(|item| item.class_section_id).collect())
 }
 
 pub async fn held(plan_id: i64) -> laravel::Result<Vec<ClassEnrollment>> {
@@ -230,7 +272,7 @@ pub async fn events(plan_id: i64) -> laravel::Result<Vec<StudyPlanEvent>> {
         .await
 }
 
-pub async fn fill(plan: &StudyPlan, classes: &[i64]) -> laravel::Result<()> {
+pub async fn fill(plan: &StudyPlan, classes: &[i64], backups: &HashMap<i64, i64>) -> laravel::Result<()> {
     StudyPlanItem::query()
         .filter(StudyPlanItem::study_plan_id.eq(plan.id))
         .delete()
@@ -240,7 +282,8 @@ pub async fn fill(plan: &StudyPlan, classes: &[i64]) -> laravel::Result<()> {
         StudyPlanItem::insert(classes.iter().map(|class| {
             row!(StudyPlanItem {
                 study_plan_id: plan.id,
-                class_section_id: *class
+                class_section_id: *class,
+                backup_class_section_id: backups.get(class).copied(),
             })
         }))
         .await?;

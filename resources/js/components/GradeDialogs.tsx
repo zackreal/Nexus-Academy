@@ -132,7 +132,7 @@ export function ActionDialog({ action, missing, onClose }: ActionDialogProps) {
         const options = {
             onSuccess: onClose,
             onError: (failed: Partial<Record<string, string>>) => {
-                if (!failed.note) onClose();
+                if (!failed.note && !failed.confirmation) onClose();
             },
         };
         if (action === 'kunci') form.post(`/nilai/${section.id}/kunci`, options);

@@ -2,8 +2,8 @@ use app::academics::CampusRules;
 use app::academics::grading::final_score;
 use app::academics::results::average;
 use app::models::{
-    AcademicPeriod, ClassEnrollment, ClassLecturer, ClassSection, EnrollmentStatus, FinalGrade, GradeCorrection,
-    GradeSheet, PeriodStatus, PlanStatus, SheetStatus, Student, StudyPlan, StudyProgram, Term, User,
+    AcademicPeriod, AuditLog, ClassEnrollment, ClassLecturer, ClassSection, EnrollmentStatus, FinalGrade,
+    GradeCorrection, GradeSheet, PeriodStatus, PlanStatus, SheetStatus, Student, StudyPlan, StudyProgram, Term, User,
 };
 use laravel::model::create;
 use laravel::testing::{TestResponse, prelude::*};
@@ -87,16 +87,20 @@ impl Setup {
 
         app.put(self.url(""))
             .acting_as(user)
+            .password_confirmed()
             .json(json!({ "scores": scores }))
             .await
     }
 
     async fn send(&self, app: &Application, user: &User) -> TestResponse {
-        app.post(self.url("/pengiriman")).acting_as(user).await
+        app.post(self.url("/pengiriman"))
+            .acting_as(user)
+            .password_confirmed()
+            .await
     }
 
     async fn lock(&self, app: &Application, user: &User) -> TestResponse {
-        app.post(self.url("/kunci")).acting_as(user).await
+        app.post(self.url("/kunci")).acting_as(user).password_confirmed().await
     }
 
     async fn finish(&self, app: &Application) {
@@ -224,6 +228,7 @@ async fn returned_grades_can_be_fixed_and_sent_again(app: Application) -> larave
 
     app.delete(setup.url("/pengiriman"))
         .acting_as(&setup.operator)
+        .password_confirmed()
         .json(json!({ "note": "UTS mahasiswa pertama belum benar." }))
         .await
         .assert_redirect();
@@ -249,6 +254,7 @@ async fn component_weights_always_total_one_hundred(app: Application) -> laravel
     let compose = async |components: serde_json::Value| {
         app.put(setup.url("/komponen"))
             .acting_as(&setup.coordinator)
+            .password_confirmed()
             .json(json!({ "components": components }))
             .await
     };
@@ -280,6 +286,7 @@ async fn locked_grades_change_only_through_an_approved_correction(app: Applicati
     let propose = async |scores: [i32; 3]| {
         app.post(setup.url("/koreksi"))
             .acting_as(&setup.coordinator)
+            .password_confirmed()
             .json(json!({
                 "enrollment_id": setup.students[1].2,
                 "scores": scores,
@@ -296,6 +303,7 @@ async fn locked_grades_change_only_through_an_approved_correction(app: Applicati
 
         app.put(format!("/koreksi-nilai/{}", correction.id))
             .acting_as(user)
+            .password_confirmed()
             .json(json!({ "approve": approve, "note": note }))
             .await
     };
@@ -360,6 +368,67 @@ async fn grade_pages_stay_with_their_roles(app: Application) -> laravel::Result<
         app.get(path).acting_as(student_user).await.assert_forbidden();
     }
     app.get(setup.url("")).acting_as(student_user).await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn grade_changes_are_audited_and_need_a_fresh_password(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    let fill = json!({ "scores": [{ "enrollment_id": setup.students[0].2, "component": 0, "score": 8000 }] });
+
+    // Sesi yang tertinggal di komputer bersama tidak cukup untuk mengubah nilai...
+    app.put(setup.url(""))
+        .acting_as(&setup.coordinator)
+        .json(fill.clone())
+        .await
+        .assert_invalid(&["confirmation"]);
+    assert_eq!(app::models::AssessmentScore::query().count().await?, 0);
+    app.put("/konfirmasi-sandi")
+        .acting_as(&setup.coordinator)
+        .json(json!({ "password": "sandi yang salah" }))
+        .await
+        .assert_invalid(&["password"]);
+    app.put("/konfirmasi-sandi")
+        .acting_as(&setup.coordinator)
+        .json(json!({ "password": "password" }))
+        .await
+        .assert_redirect();
+
+    for score in [8000, 8000, 9050] {
+        setup
+            .fill(&app, &setup.coordinator, &[(0, 0, Some(score))])
+            .await
+            .assert_redirect();
+    }
+
+    // Menyimpan nilai yang sama tidak menambah catatan...
+    let entries = AuditLog::query()
+        .filter(AuditLog::action.eq("nilai.isi"))
+        .order_by(AuditLog::id)
+        .get()
+        .await?;
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        (entries[1].before.clone(), entries[1].after.clone()),
+        (
+            Some(json!([{ "nim": "265110001", "komponen": "Tugas", "nilai": 80.0 }])),
+            Some(json!([{ "nim": "265110001", "komponen": "Tugas", "nilai": 90.5 }]))
+        )
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn grades_close_with_the_grading_window(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    app.travel_to(setup.period.grading_ends_on.tomorrow()?.at(3, 0, 0, 0).in_tz("UTC")?);
+
+    setup
+        .fill(&app, &setup.coordinator, &[(0, 0, Some(8000))])
+        .await
+        .assert_invalid(&["sheet"]);
 
     Ok(())
 }

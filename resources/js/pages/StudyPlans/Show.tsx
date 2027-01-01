@@ -29,6 +29,8 @@ interface Props extends SharedProps {
     upcoming: boolean;
     plan: StudyPlan | null;
     chosen: number[];
+    /** Kelas cadangan, paling banyak satu untuk setiap mata kuliah yang dipilih. */
+    backups: number[];
     held: { class_section_id: number; status: 'dipesan' | 'terdaftar' }[];
     events: PlanEvent[];
     classes: ClassSection[];
@@ -43,6 +45,14 @@ interface Props extends SharedProps {
     advisor: string | null;
     studentStatus: StudentStatus;
     errors: Record<string, string>;
+}
+
+/** Hasil terakhir saat mengajukan, satu baris untuk setiap kelas yang baru dicoba. */
+interface Outcome {
+    course: string;
+    section: string;
+    instead_of: string | null;
+    secured: boolean;
 }
 
 const total = (classes: ClassSection[]) => classes.reduce((sum, { course }) => sum + course.credits, 0);
@@ -87,6 +97,7 @@ export default function StudyPlansShow() {
                         }
                     />
                 )}
+                <Outcomes />
                 {studentStatus !== 'aktif' && (
                     <Notice tone="awas" title="KRS hanya bisa diisi mahasiswa berstatus aktif">
                         Status Anda sekarang: <StatusBadge status={studentStatus} />
@@ -112,24 +123,67 @@ function windowNote({ period, windowOpen, upcoming }: Props) {
     return `${periodName(period)}. KRS ditutup ${date(period.study_plan_ends_on)}.`;
 }
 
+function Outcomes() {
+    const { flash } = usePage();
+    const outcomes = Array.isArray(flash.outcomes) ? (flash.outcomes as Outcome[]) : [];
+    const missed = outcomes.filter(({ secured }) => !secured).length;
+
+    if (outcomes.length === 0) return null;
+
+    return (
+        <Card
+            title={
+                missed > 0 ? `${outcomes.length - missed} dari ${outcomes.length} kelas didapat` : 'Semua kelas didapat'
+            }
+            note={
+                missed > 0
+                    ? 'KRS belum diajukan. Ganti atau hapus kelas yang penuh, lalu ajukan lagi.'
+                    : 'KRS sudah diteruskan ke Dosen PA.'
+            }
+        >
+            <ul className="daftar">
+                {outcomes.map(({ course, section, instead_of, secured }) => (
+                    <li key={course}>
+                        <div className="isi">
+                            <b>{course}</b>
+                            <small>
+                                Kelas {section}
+                                {instead_of && `, cadangan karena kelas ${instead_of} penuh`}
+                            </small>
+                        </div>
+                        <Badge tone={secured ? 'sukses' : 'bahaya'}>{secured ? 'Didapat' : 'Penuh'}</Badge>
+                    </li>
+                ))}
+            </ul>
+        </Card>
+    );
+}
+
 type Shown = 'semester' | 'bisa' | 'semua';
 
 function Editor() {
     const props = usePage<Props>().props;
-    const { period, plan, chosen, held, classes, seats, obstacles, details, limit, feeRequired, feeTerm, fee } = props;
+    const { period, plan, chosen, backups, held, classes, seats, obstacles, details, limit } = props;
+    const { feeRequired, feeTerm, fee } = props;
     const [shown, setShown] = useState<Shown>('semester');
     const [text, setText] = useState('');
     const [saving, setSaving] = useState<number | null>(null);
     const [panel, setPanel] = useState<'ringkasan' | 'ajukan' | null>(null);
+    const [releasing, setReleasing] = useState<{ section: ClassSection; next: number[]; spares: number[] } | null>(
+        null,
+    );
     const picked = classes.filter(({ id }) => chosen.includes(id));
     const credits = total(picked);
     const unpaid = feeRequired && !fee;
 
-    const save = (next: number[], id: number) => {
+    const owned = (id: number) => held.some((row) => row.class_section_id === id);
+    const reserved = held.filter(({ status }) => status === 'dipesan').map((row) => row.class_section_id);
+
+    const save = (next: number[], id: number, spares = backups) => {
         setSaving(id);
         router.put(
             `/krs/${period.id}`,
-            { revision: plan?.revision ?? 0, classes: next },
+            { revision: plan?.revision ?? 0, classes: next, backups: spares },
             {
                 preserveScroll: true,
                 preserveState: true,
@@ -139,16 +193,40 @@ function Editor() {
             },
         );
     };
+    const courseOf = (id: number) => classes.find((section) => section.id === id)?.course_id;
+    /** Kursi yang sudah didapat bisa langsung diambil mahasiswa lain, jadi melepasnya perlu dipastikan. */
+    const change = (section: ClassSection, next: number[], spares: number[]) => {
+        const losing = reserved.find((id) => !next.includes(id));
+        const lost = classes.find(({ id }) => id === losing);
+
+        if (lost) setReleasing({ section: lost, next, spares });
+        else save(next, section.id, spares);
+    };
     const remove = (section: ClassSection) =>
-        save(
+        change(
+            section,
             chosen.filter((id) => id !== section.id),
+            backups.filter((id) => courseOf(id) !== section.course_id),
+        );
+    const pick = (section: ClassSection) =>
+        change(
+            section,
+            [...picked.filter(({ course_id }) => course_id !== section.course_id).map(({ id }) => id), section.id],
+            backups.filter((id) => id !== section.id),
+        );
+    const toggleBackup = (section: ClassSection) =>
+        save(
+            chosen,
             section.id,
+            backups.includes(section.id)
+                ? backups.filter((id) => id !== section.id)
+                : [...backups.filter((id) => courseOf(id) !== section.course_id), section.id],
         );
     /** Kursi yang sudah dipegang tetap bisa dipilih walau kelasnya penuh. */
     const left = (section: ClassSection) => {
         const free = section.capacity - (seats[section.id] ?? 0);
 
-        return held.some(({ class_section_id }) => class_section_id === section.id) ? Math.max(1, free) : free;
+        return owned(section.id) ? Math.max(1, free) : free;
     };
     const reason = (section: ClassSection) => {
         const others = picked.filter(({ course_id }) => course_id !== section.course_id);
@@ -187,6 +265,7 @@ function Editor() {
     const summary = (
         <PlanSummary credits={credits} limit={limit} classes={picked} busy={saving !== null} onRemove={remove} />
     );
+    const waiting = reserved.length > 0 ? picked.filter(({ id }) => !owned(id)) : [];
     const review = (
         <Button variant="utama" disabled={picked.length === 0 || saving !== null} onClick={() => setPanel('ajukan')}>
             Tinjau KRS
@@ -213,6 +292,14 @@ function Editor() {
                     }
                 >
                     Versi yang disetujui dan kursinya tetap berlaku sampai perubahan ini disetujui Dosen PA.
+                </Notice>
+            )}
+            {reserved.length > 0 && (
+                <Notice tone="awas" title={`${reserved.length} kursi sudah Anda pegang, tetapi KRS belum diajukan`}>
+                    {waiting.length > 0
+                        ? `Belum dapat kursi: ${waiting.map(({ course, section }) => `${course.name} kelas ${section}`).join(', ')}. Ganti atau hapus, lalu tinjau dan ajukan lagi`
+                        : 'Tinjau dan ajukan KRS supaya diperiksa Dosen PA'}{' '}
+                    paling lambat {date(period.study_plan_ends_on)}.
                 </Notice>
             )}
             {unpaid && (
@@ -268,23 +355,19 @@ function Editor() {
                                             section={section}
                                             left={left(section)}
                                             picked={chosen.includes(section.id)}
+                                            owned={owned(section.id)}
+                                            backup={backups.includes(section.id)}
+                                            canBackup={picked.some(
+                                                (other) => other.course_id === course.id && !owned(other.id),
+                                            )}
                                             replaces={picked.some(({ course_id }) => course_id === course.id)}
                                             reason={reason(section)}
                                             blockedCourse={Boolean(obstacles[course.id])}
                                             busy={saving === section.id}
                                             locked={saving !== null}
                                             onRemove={() => remove(section)}
-                                            onPick={() =>
-                                                save(
-                                                    [
-                                                        ...picked
-                                                            .filter(({ course_id }) => course_id !== course.id)
-                                                            .map(({ id }) => id),
-                                                        section.id,
-                                                    ],
-                                                    section.id,
-                                                )
-                                            }
+                                            onPick={() => pick(section)}
+                                            onBackup={() => toggleBackup(section)}
                                         />
                                     ))}
                                 </section>
@@ -312,6 +395,31 @@ function Editor() {
                     {summary}
                 </Dialog>
             )}
+            {releasing && (
+                <Dialog
+                    title={`Lepas kursi ${releasing.section.course.name}?`}
+                    onClose={() => setReleasing(null)}
+                    footer={
+                        <>
+                            <Button onClick={() => setReleasing(null)}>Batal</Button>
+                            <Button
+                                variant="bahaya"
+                                onClick={() => {
+                                    save(releasing.next, releasing.section.id, releasing.spares);
+                                    setReleasing(null);
+                                }}
+                            >
+                                Lepas kursi
+                            </Button>
+                        </>
+                    }
+                >
+                    <p>
+                        Kursi Anda di kelas {releasing.section.section} bisa langsung diambil mahasiswa lain. Kelas
+                        penggantinya belum punya kursi sampai KRS diajukan.
+                    </p>
+                </Dialog>
+            )}
             {panel === 'ajukan' && (
                 <SubmitDialog classes={picked} credits={credits} unpaid={unpaid} onClose={() => setPanel(null)} />
             )}
@@ -332,6 +440,11 @@ interface ClassRowProps {
     section: ClassSection;
     left: number;
     picked: boolean;
+    /** Kursinya sudah dipegang mahasiswa ini. */
+    owned: boolean;
+    backup: boolean;
+    /** Kelas lain dari mata kuliah ini sudah dipilih tetapi belum punya kursi. */
+    canBackup: boolean;
     /** Kelas lain dari mata kuliah yang sama sudah dipilih, jadi memilih ini berarti pindah kelas. */
     replaces: boolean;
     reason: string | null;
@@ -340,9 +453,23 @@ interface ClassRowProps {
     locked: boolean;
     onPick: () => void;
     onRemove: () => void;
+    onBackup: () => void;
 }
 
-function ClassRow({ section, left, picked, replaces, reason, blockedCourse, busy, locked, ...on }: ClassRowProps) {
+function ClassRow({
+    section,
+    left,
+    picked,
+    owned,
+    backup,
+    canBackup,
+    replaces,
+    reason,
+    blockedCourse,
+    busy,
+    locked,
+    ...on
+}: ClassRowProps) {
     const name = `${section.course.name} kelas ${section.section}`;
     const room = section.meetings[0]?.room;
 
@@ -360,7 +487,11 @@ function ClassRow({ section, left, picked, replaces, reason, blockedCourse, busy
                 </small>
             </div>
             <div className="kursi">
-                {left <= 0 ? 'Kursi habis' : `Sisa ${left} dari ${section.capacity} kursi`}
+                {owned
+                    ? 'Kursi sudah Anda pegang'
+                    : left <= 0
+                      ? 'Kursi habis'
+                      : `Sisa ${left} dari ${section.capacity} kursi`}
                 <Meter
                     value={section.capacity - left}
                     max={section.capacity}
@@ -373,15 +504,30 @@ function ClassRow({ section, left, picked, replaces, reason, blockedCourse, busy
                     Hapus
                 </Button>
             ) : (
-                <Button
-                    small
-                    busy={busy}
-                    disabled={locked || reason !== null}
-                    onClick={on.onPick}
-                    aria-label={replaces ? `Pindah ke ${name}` : `Pilih ${name}`}
-                >
-                    {replaces ? 'Pindah' : 'Pilih'}
-                </Button>
+                <div className="kls-a">
+                    <Button
+                        small
+                        busy={busy}
+                        disabled={locked || reason !== null}
+                        onClick={on.onPick}
+                        aria-label={replaces ? `Pindah ke ${name}` : `Pilih ${name}`}
+                    >
+                        {replaces ? 'Pindah' : 'Pilih'}
+                    </Button>
+                    {(backup || (canBackup && reason === null)) && (
+                        <Button
+                            small
+                            variant="polos"
+                            icon={backup ? 'cek' : undefined}
+                            aria-pressed={backup}
+                            aria-label={`Cadangan: ${name}`}
+                            disabled={locked}
+                            onClick={on.onBackup}
+                        >
+                            Cadangan
+                        </Button>
+                    )}
+                </div>
             )}
             {!picked && reason && !blockedCourse && <Reason text={reason} />}
         </div>
@@ -445,13 +591,13 @@ interface SubmitDialogProps {
 }
 
 function SubmitDialog({ classes, credits, unpaid, onClose }: SubmitDialogProps) {
-    const { period, plan, advisor, feeTerm } = usePage<Props>().props;
+    const { period, plan, advisor, feeTerm, classes: offered, backups } = usePage<Props>().props;
     const [busy, setBusy] = useState(false);
     const submit = () =>
         router.post(
             `/krs/${period.id}/pengajuan`,
             { revision: plan?.revision ?? 0 },
-            { onStart: () => setBusy(true), onFinish: () => setBusy(false), onError: onClose },
+            { onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose, onError: onClose },
         );
 
     return (
@@ -482,14 +628,23 @@ function SubmitDialog({ classes, credits, unpaid, onClose }: SubmitDialogProps) 
                                     {section.course.name}, kelas {section.section}
                                 </b>
                                 <small className="redup blok-k">{meetingTimes(section)}</small>
+                                {offered
+                                    .filter(
+                                        ({ id, course_id }) => backups.includes(id) && course_id === section.course_id,
+                                    )
+                                    .map((backup) => (
+                                        <small className="redup blok-k" key={backup.id}>
+                                            Cadangan bila penuh: kelas {backup.section}, {meetingTimes(backup)}
+                                        </small>
+                                    ))}
                             </span>
                             <span className="tak-putus">{section.course.credits} SKS</span>
                         </li>
                     ))}
                 </ul>
                 <p>
-                    Kursi langsung dipesan saat diajukan, lalu {advisor ?? 'Dosen PA'} memeriksa KRS ini. Selama
-                    menunggu, pengajuan masih bisa ditarik.
+                    Kursi langsung dipesan saat diajukan. Kalau ada kelas yang penuh, kursi kelas lainnya tetap Anda
+                    dapat. Setelah semuanya dapat, {advisor ?? 'Dosen PA'} memeriksa KRS ini.
                 </p>
             </div>
         </Dialog>

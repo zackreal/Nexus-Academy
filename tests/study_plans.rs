@@ -108,6 +108,18 @@ impl Setup {
             .await
     }
 
+    /// Mahasiswa lain yang lebih dulu mendapat kursi di satu kelas.
+    async fn rival(&self, app: &Application, class: i64) -> laravel::Result<(User, Student)> {
+        let (user, student) = student(&self.program, "255110002", 2025).await?;
+        advise(&self.advisor, &student).await?;
+        clear_fee(&student, &self.period).await?;
+        pass(&student, &self.courses[0], &self.earlier, 300).await?;
+        self.choose(app, &user, 0, &[class]).await.assert_redirect();
+        self.submit(app, &user, 1).await.assert_redirect();
+
+        Ok((user, student))
+    }
+
     async fn seats(&self) -> laravel::Result<Vec<(i64, EnrollmentStatus)>> {
         Ok(ClassEnrollment::query()
             .filter(ClassEnrollment::student_id.eq(self.student.id))
@@ -298,6 +310,126 @@ async fn the_last_seat_goes_to_one_student(app: Application) -> laravel::Result<
 }
 
 #[laravel::test]
+async fn a_full_class_does_not_cost_the_other_seats(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    let [mk2, mk3, ..] = [0, 1, 2, 3, 4].map(|index| setup.classes[index].id);
+    let (rival_user, _) = setup.rival(&app, mk2).await?;
+
+    setup.choose(&app, &setup.user, 0, &[mk2, mk3]).await.assert_redirect();
+    setup.submit(&app, &setup.user, 1).await.assert_redirect();
+    assert_eq!(setup.seats().await?, [(mk3, EnrollmentStatus::Dipesan)]);
+    assert_eq!(setup.plan(&setup.student).await?.status, PlanStatus::Draf);
+
+    // Mencoba lagi tanpa ada kursi baru tidak mengubah apa pun...
+    setup.submit(&app, &setup.user, 2).await.assert_invalid(&["plan"]);
+    assert_eq!(setup.seats().await?, [(mk3, EnrollmentStatus::Dipesan)]);
+
+    // Begitu kursinya lepas, KRS lengkap dan langsung diajukan...
+    app.delete(format!("/krs/{}/pengajuan", setup.period.id))
+        .acting_as(&rival_user)
+        .await
+        .assert_redirect();
+    setup.submit(&app, &setup.user, 2).await.assert_redirect();
+    assert_eq!(setup.seats().await?.len(), 2);
+    assert_eq!(setup.plan(&setup.student).await?.status, PlanStatus::Diajukan);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn seats_held_by_a_draft_are_released_with_the_class(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    let [mk2, mk3, _, mk5, _] = [0, 1, 2, 3, 4].map(|index| setup.classes[index].id);
+    setup.choose(&app, &setup.user, 0, &[mk3]).await.assert_redirect();
+    setup.submit(&app, &setup.user, 1).await.assert_redirect();
+    setup
+        .decide(&app, &setup.advisor_user, true, "")
+        .await
+        .assert_redirect();
+    setup.rival(&app, mk2).await?;
+
+    let change = format!("/krs/{}/perubahan", setup.period.id);
+    app.post(&change).acting_as(&setup.user).await.assert_redirect();
+    setup
+        .choose(&app, &setup.user, 4, &[mk2, mk3, mk5])
+        .await
+        .assert_redirect();
+    setup.submit(&app, &setup.user, 5).await.assert_redirect();
+    let partial = [(mk3, EnrollmentStatus::Terdaftar), (mk5, EnrollmentStatus::Dipesan)];
+    assert_eq!(setup.seats().await?, partial);
+
+    setup.choose(&app, &setup.user, 6, &[mk2, mk3]).await.assert_redirect();
+    assert_eq!(setup.seats().await?, partial[..1]);
+
+    // Membatalkan perubahan juga melepas kursi baru, dan menyisakan versi yang disetujui...
+    setup
+        .choose(&app, &setup.user, 7, &[mk2, mk3, mk5])
+        .await
+        .assert_redirect();
+    setup.submit(&app, &setup.user, 8).await.assert_redirect();
+    assert_eq!(setup.seats().await?, partial);
+    app.delete(&change).acting_as(&setup.user).await.assert_redirect();
+    assert_eq!(setup.seats().await?, partial[..1]);
+    assert_eq!(setup.plan(&setup.student).await?.status, PlanStatus::Disetujui);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_backup_class_is_used_when_the_first_choice_is_full(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    let [mk2, mk3, ..] = [0, 1, 2, 3, 4].map(|index| setup.classes[index].id);
+    let backup = class(&setup.period, &setup.courses[1], "B", 1, (6, 480)).await?.id;
+    // Kelas C bentrok dengan MK3, jadi tidak boleh dipakai walau kursinya ada...
+    let clashing = class(&setup.period, &setup.courses[1], "C", 9, (2, 480)).await?.id;
+    let save = async |revision: i32, backups: &[i64]| {
+        app.put(format!("/krs/{}", setup.period.id))
+            .acting_as(&setup.user)
+            .json(json!({ "revision": revision, "classes": [mk2, mk3], "backups": backups }))
+            .await
+    };
+    setup.rival(&app, mk2).await?;
+
+    for wrong in [vec![mk3], vec![mk2], vec![backup, clashing], vec![setup.classes[3].id]] {
+        save(0, &wrong).await.assert_invalid(&["plan"]);
+    }
+
+    save(0, &[clashing]).await.assert_redirect();
+    setup.submit(&app, &setup.user, 1).await.assert_redirect();
+    assert_eq!(setup.seats().await?, [(mk3, EnrollmentStatus::Dipesan)]);
+
+    save(2, &[backup]).await.assert_redirect();
+    setup.submit(&app, &setup.user, 3).await.assert_redirect();
+    assert_eq!(
+        setup.seats().await?,
+        [(mk3, EnrollmentStatus::Dipesan), (backup, EnrollmentStatus::Dipesan)]
+    );
+    assert_eq!(setup.plan(&setup.student).await?.status, PlanStatus::Diajukan);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn plan_changes_are_limited_per_account(app: Application) -> laravel::Result<()> {
+    let setup = setup(&app).await?;
+    let mk2 = setup.classes[0].id;
+
+    for revision in 0..30 {
+        setup
+            .choose(&app, &setup.user, revision, &[mk2])
+            .await
+            .assert_redirect();
+    }
+    setup.choose(&app, &setup.user, 30, &[]).await.assert_invalid(&["plan"]);
+    assert_eq!(setup.plan(&setup.student).await?.revision, 30);
+
+    // Mahasiswa lain di jaringan yang sama tidak ikut tertahan...
+    setup.rival(&app, setup.classes[1].id).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn submission_needs_an_open_window_paid_fee_and_active_status(app: Application) -> laravel::Result<()> {
     let setup = setup(&app).await?;
     let class = setup.classes[0].id;
@@ -332,10 +464,12 @@ async fn submission_needs_an_open_window_paid_fee_and_active_status(app: Applica
     .await?;
 
     // Batasnya mengikuti tanggal di kampus: 4 September 17.30 UTC sudah 5 September di WIB...
-    app.travel_to(date(2026, 9, 4).at(17, 30, 0, 0).in_tz("UTC")?);
-    setup.submit(&app, &setup.user, 1).await.assert_invalid(&["plan"]);
+    let withdraw = format!("/krs/{}/pengajuan", setup.period.id);
     app.travel_to(date(2026, 9, 4).at(16, 30, 0, 0).in_tz("UTC")?);
     setup.submit(&app, &setup.user, 1).await.assert_redirect();
+    app.delete(&withdraw).acting_as(&setup.user).await.assert_redirect();
+    app.travel_to(date(2026, 9, 4).at(17, 30, 0, 0).in_tz("UTC")?);
+    setup.submit(&app, &setup.user, 3).await.assert_invalid(&["plan"]);
 
     Ok(())
 }

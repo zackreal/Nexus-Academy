@@ -67,7 +67,7 @@ function useModal() {
 
         return () => {
             dialog?.close();
-            if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+            if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
 

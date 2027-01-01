@@ -125,6 +125,8 @@ const actions: Record<string, string> = {
     'presensi.catat': 'Presensi dicatat',
     'presensi.koreksi': 'Presensi dikoreksi',
     'presensi.hapus': 'Pertemuan dihapus',
+    'nilai.isi': 'Nilai diisi atau diubah',
+    'nilai.ubah_komponen': 'Komponen nilai diubah',
     'nilai.kirim': 'Nilai dikirim ke prodi',
     'nilai.kembalikan': 'Nilai dikembalikan ke dosen',
     'nilai.kunci': 'Nilai dikunci',

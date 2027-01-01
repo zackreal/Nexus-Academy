@@ -252,7 +252,7 @@ function DeactivateDialog({ onClose }: { onClose: () => void }) {
                         preserveScroll: true,
                         onSuccess: onClose,
                         onError: (errors) => {
-                            if (!errors.reason) onClose();
+                            if (!errors.reason && !errors.confirmation) onClose();
                         },
                     });
                 }}
